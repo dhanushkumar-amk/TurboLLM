@@ -7,12 +7,13 @@
 An open PyTorch inference engine and interactive web study built around **`Qwen/Qwen2.5-0.5B-Instruct`**.
 Follow every operation from tokenization and `RMSNorm` to `RoPE`, grouped-query attention, `SwiGLU`, KV-cache allocation, continuous decode batching, and SSE streaming.
 
-![PyTorch](https://img.shields.io/badge/PyTorch-FP16_CUDA-F03603?style=flat-square&logo=pytorch&logoColor=white)
+[![Live Demo](https://img.shields.io/badge/Live_Demo-turbollm.vercel.app-F03603?style=flat-square&logo=vercel&logoColor=white)](https://turbollm.vercel.app/)
+![PyTorch](https://img.shields.io/badge/PyTorch-FP16_CUDA-111111?style=flat-square&logo=pytorch&logoColor=white)
 ![Model](https://img.shields.io/badge/Model-Qwen2.5--0.5B-111111?style=flat-square)
 ![FastAPI](https://img.shields.io/badge/Serving-FastAPI_%2B_SSE-111111?style=flat-square&logo=fastapi&logoColor=white)
 ![Next.js](https://img.shields.io/badge/Web-Next.js_16-111111?style=flat-square&logo=nextdotjs&logoColor=white)
 
-[Architecture](#architecture) · [Quickstart](#quickstart) · [API Routes](#api-routes) · [Verification](#verification) · [Benchmarks](#local-benchmarks) · [Docs](#project-documentation)
+**[Live Landing Page ↗](https://turbollm.vercel.app/)** · [Architecture](#architecture) · [Quickstart](#quickstart) · [API Routes](#api-routes) · [Verification](#verification) · [Benchmarks](#local-benchmarks) · [Docs](#project-documentation)
 
 <br />
 
@@ -101,7 +102,9 @@ python scripts/smoke_server.py
 
 ### 2. Next.js Interactive Landing Page
 
-Built with **Next.js 16**, **TypeScript**, **Tailwind CSS v4**, **Astryx** (`turbollm` theme), **Motion**, **GSAP**, and **Recharts**:
+**Live deployment:** https://turbollm.vercel.app/
+
+Built with **Next.js 16**, **TypeScript**, **Tailwind CSS v4**, **Astryx** (`turbollm` theme), **Motion**, and **Recharts**:
 
 ```bash
 npm install
