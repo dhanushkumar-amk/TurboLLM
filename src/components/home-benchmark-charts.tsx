@@ -1,4 +1,5 @@
 "use client";
+import { useState } from "react";
 
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { BenchmarkRun as Run, BenchmarkSummary } from "@/lib/benchmark-types";
@@ -17,6 +18,7 @@ function RateChart({title,metric,unit,rows,note}:{title:string;metric:"output_to
 }
 
 export default function HomeBenchmarkCharts({runs}:{runs:Run[]}){
+  const [group,setGroup]=useState<"latency"|"throughput">("latency");
   const byMetric=(key:keyof BenchmarkSummary)=>runs.some(r=>r.summary[key]!=null);
   const charts=[
     byMetric("ttft_ms")&&<LatencyChart key="ttft" title="Time to first token" metric="ttft_ms" rows={runs} caption="Responsiveness · percentile tails"/>,
@@ -25,6 +27,6 @@ export default function HomeBenchmarkCharts({runs}:{runs:Run[]}){
     byMetric("output_tokens_per_sec")&&<RateChart key="tokens" title="Output throughput" metric="output_tokens_per_sec" unit="tok/s" rows={runs} note="System output tokens per second"/>,
     byMetric("requests_per_sec")&&<RateChart key="requests" title="Request rate" metric="requests_per_sec" unit="req/s" rows={runs} note="Completed requests per second"/>,
     byMetric("goodput_requests_per_sec")&&<RateChart key="goodput" title="SLO goodput" metric="goodput_requests_per_sec" unit="req/s" rows={runs} note="Requests meeting both latency targets"/>,
-  ].filter(Boolean);
-  return <div className="home-charts">{charts}</div>;
+  ];
+  return <section className="benchmark-browser"><nav className="chart-switch" aria-label="Chart category"><button type="button" aria-pressed={group==="latency"} onClick={()=>setGroup("latency")}>Latency</button><button type="button" aria-pressed={group==="throughput"} onClick={()=>setGroup("throughput")}>Throughput</button></nav><section className="home-charts" aria-label={`${group} charts`}>{(group==="latency"?charts.slice(0,3):charts.slice(3)).filter(Boolean)}</section></section>;
 }
