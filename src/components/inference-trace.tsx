@@ -24,10 +24,10 @@ const SCENARIOS: readonly PromptScenario[] = [
     label: "KV cache",
     prompt: "What does a KV cache do?",
     outputs: [
-      "Tokenizing prompt…",
-      "A KV cache",
-      "A KV cache stores attention keys and values",
-      "Stores K/V tensors so each decode step runs only the newest token.",
+      "Tokenizing prompt into Qwen input IDs…",
+      "A KV cache stores attention",
+      "A KV cache stores attention keys and values across 24 layers",
+      "A KV cache stores attention keys and values so each decode step runs only one new token.",
     ],
   },
   {
@@ -35,10 +35,10 @@ const SCENARIOS: readonly PromptScenario[] = [
     label: "RoPE",
     prompt: "How does RoPE encode position?",
     outputs: [
-      "Building rotary frequencies…",
-      "RoPE rotates",
+      "Computing rotary frequency pairs for 64-dim heads…",
       "RoPE rotates query and key pairs",
-      "Rotates Q and K pairs across 64-dim heads to encode relative position.",
+      "RoPE rotates query and key pairs by token position",
+      "RoPE rotates query and key pairs across 64-dim heads so distance shapes attention directly.",
     ],
   },
   {
@@ -46,39 +46,19 @@ const SCENARIOS: readonly PromptScenario[] = [
     label: "Batching",
     prompt: "Why pad active K/V caches?",
     outputs: [
-      "Aligning decode batch…",
-      "Active requests",
-      "Active requests share one decode step",
-      "Pads per-request caches at decode so new prompts join mid-stream.",
+      "Aligning active sequence lengths for batch decode…",
+      "Active requests keep separate caches",
+      "Active requests keep separate caches, then pad at decode",
+      "Active requests pad uneven caches into one batch so new prompts join at token boundaries.",
     ],
   },
 ];
 
 const STAGES = [
-  {
-    name: "Input",
-    detail: "Tokenize",
-    tensor: "input_ids: (1, S)",
-    op: "Tokenizer",
-  },
-  {
-    name: "Prefill",
-    detail: "24 layers",
-    tensor: "hidden: (1, S, 896)",
-    op: "GQA + SwiGLU",
-  },
-  {
-    name: "KV cache",
-    detail: "Store K/V",
-    tensor: "kv: (24, 2, S, 64)",
-    op: "12 KB / tok",
-  },
-  {
-    name: "Decode",
-    detail: "Next token",
-    tensor: "logits: (1, 151,936)",
-    op: "Sampler",
-  },
+  { name: "Input", shape: "(1, S)", metric: "0.4 ms" },
+  { name: "Prefill", shape: "(1, S, 896)", metric: "38.9 ms" },
+  { name: "KV cache", shape: "(24, 2, S, 64)", metric: "12 KB/tok" },
+  { name: "Decode", shape: "(1, 151,936)", metric: "27.9 tok/s" },
 ] as const;
 
 export default function InferenceTrace() {
@@ -89,29 +69,30 @@ export default function InferenceTrace() {
 
   const scenario = SCENARIOS.find((s) => s.id === scenarioId) ?? SCENARIOS[0];
   const activeStage = STAGES[step];
+  const progressPercent = ((step + 1) / STAGES.length) * 100;
 
   useEffect(() => {
     if (!playing || prefersReduced) return;
     const timer = window.setInterval(() => {
       setStep((current) => (current + 1) % STAGES.length);
-    }, 2500);
+    }, 2600);
     return () => window.clearInterval(timer);
   }, [playing, prefersReduced]);
 
   return (
     <Card
       padding={0}
-      elevation="none"
-      className="overflow-hidden border border-[color:var(--color-border)] bg-[color:var(--color-background-card)]"
+      elevation="low"
+      className="mx-auto w-full overflow-hidden rounded-[14px] border border-[color:var(--color-border-emphasized)] bg-[color:var(--color-background-card)] shadow-[0_18px_48px_-24px_rgba(0,0,0,0.12)]"
     >
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[color:var(--color-border)] bg-[color:var(--color-background-surface)] px-5 py-3">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[color:var(--color-border)] bg-[#FAFAFA] px-5 py-3">
         <HStack gap={2} vAlign="center">
           <span
             aria-hidden="true"
             className="h-2 w-2 rounded-full bg-[color:var(--color-accent)]"
           />
-          <Text size="xsm" weight="medium" className="font-mono">
-            turbo_llm.trace
+          <Text size="sm" weight="medium" className="font-mono">
+            Execution trace
           </Text>
         </HStack>
 
@@ -120,7 +101,7 @@ export default function InferenceTrace() {
             value={scenarioId}
             onChange={(value) => {
               setScenarioId(value);
-              setStep(0);
+              setStep(3);
               setPlaying(true);
             }}
             label="Select prompt scenario"
@@ -136,7 +117,7 @@ export default function InferenceTrace() {
             variant="ghost"
             size="sm"
             isIconOnly
-            icon={playing ? <Pause size={13} /> : <Play size={13} />}
+            icon={playing ? <Pause size={14} /> : <Play size={14} />}
             onClick={() => setPlaying((v) => !v)}
           />
           <Button
@@ -144,7 +125,7 @@ export default function InferenceTrace() {
             variant="ghost"
             size="sm"
             isIconOnly
-            icon={<RotateCcw size={13} />}
+            icon={<RotateCcw size={14} />}
             onClick={() => {
               setStep(0);
               setPlaying(true);
@@ -153,54 +134,9 @@ export default function InferenceTrace() {
         </HStack>
       </header>
 
-      <article className="border-b border-[color:var(--color-border)] bg-[color:var(--color-background-body)] px-5 py-4">
-        <HStack justify="between" vAlign="center" className="flex-wrap gap-2">
-          <VStack gap={0.5}>
-            <Text size="xsm" color="secondary" className="font-mono">
-              PROMPT
-            </Text>
-            <Text size="lg" weight="medium" className="tracking-tight">
-              {scenario.prompt}
-            </Text>
-          </VStack>
-          <Code color="secondary">{activeStage.tensor}</Code>
-        </HStack>
-      </article>
-
-      <article className="border-b border-[color:var(--color-border)] bg-[color:var(--color-background-card)] px-5 py-5">
-        <VStack gap={2}>
-          <HStack justify="between" vAlign="center">
-            <Text size="xsm" color="secondary" className="font-mono">
-              OUTPUT STREAM
-            </Text>
-            <Text size="xsm" color="accent" className="font-mono">
-              {activeStage.op}
-            </Text>
-          </HStack>
-
-          <motion.p
-            key={`${scenario.id}-${step}`}
-            initial={prefersReduced ? false : { opacity: 0.25, y: 4 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-            className={`min-h-[54px] text-base leading-relaxed ${
-              step === 0
-                ? "text-[color:var(--color-text-disabled)]"
-                : "text-[color:var(--color-text-primary)]"
-            }`}
-          >
-            {scenario.outputs[step]}
-            <span
-              aria-hidden="true"
-              className={`turbo-caret ${playing ? "" : "turbo-caret-paused"}`}
-            />
-          </motion.p>
-        </VStack>
-      </article>
-
       <nav
-        aria-label="Inference stages"
-        className="grid grid-cols-2 divide-y divide-[color:var(--color-border)] sm:grid-cols-4 sm:divide-x sm:divide-y-0"
+        aria-label="Inference pipeline stages"
+        className="relative grid grid-cols-2 border-b border-[color:var(--color-border)] bg-[color:var(--color-background-card)] sm:grid-cols-4"
       >
         {STAGES.map((stage, index) => {
           const isSelected = step === index;
@@ -213,45 +149,93 @@ export default function InferenceTrace() {
                 setPlaying(false);
               }}
               aria-current={isSelected ? "step" : undefined}
-              className={`relative flex flex-col gap-1 px-4 py-3.5 text-left transition-colors ${
+              className={`flex flex-col gap-1 border-b border-r border-[color:var(--color-border)] px-5 py-3.5 text-left transition-colors last:border-r-0 sm:border-b-0 ${
                 isSelected
-                  ? "bg-[color:var(--color-background-muted)]"
-                  : "bg-[color:var(--color-background-surface)] hover:bg-[color:var(--color-background-card)]"
+                  ? "bg-[#FFF7F5]"
+                  : "bg-[color:var(--color-background-card)] hover:bg-[#FAFAFA]"
               }`}
             >
               <HStack justify="between" vAlign="center" className="w-full">
-                <Text size="xsm" color="secondary" className="font-mono">
+                <Text
+                  size="sm"
+                  color={isSelected ? "accent" : "secondary"}
+                  className="font-mono"
+                >
                   0{index + 1}
                 </Text>
-                {isSelected && (
-                  <span
-                    aria-hidden="true"
-                    className="h-1.5 w-1.5 rounded-full bg-[color:var(--color-accent)]"
-                  />
-                )}
+                <Text size="sm" color="secondary" className="font-mono">
+                  {stage.metric}
+                </Text>
               </HStack>
               <Text
-                size="sm"
+                size="base"
                 weight="semibold"
                 color={isSelected ? "accent" : "primary"}
               >
                 {stage.name}
               </Text>
-              <Text size="xsm" color="secondary">
-                {stage.detail}
-              </Text>
-
-              {isSelected && (
-                <motion.span
-                  layoutId="trace-active-pill"
-                  transition={{ type: "spring", stiffness: 360, damping: 32 }}
-                  className="absolute inset-x-0 bottom-0 h-[2px] bg-[color:var(--color-accent)]"
-                />
-              )}
             </button>
           );
         })}
+
+        <article
+          aria-hidden="true"
+          className="absolute inset-x-0 bottom-0 h-[2px] bg-[color:var(--color-border)]"
+        >
+          <motion.span
+            className="block h-full bg-[color:var(--color-accent)]"
+            animate={{ width: `${progressPercent}%` }}
+            transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+          />
+        </article>
       </nav>
+
+      <article className="grid grid-cols-1 divide-y divide-[color:var(--color-border)] bg-[color:var(--color-background-card)] md:grid-cols-12 md:divide-x md:divide-y-0">
+        <article className="p-6 md:col-span-5">
+          <VStack gap={2}>
+            <Text size="sm" color="secondary" className="font-mono">
+              Prompt
+            </Text>
+            <Text size="lg" weight="medium" className="leading-snug tracking-tight">
+              {scenario.prompt}
+            </Text>
+            <article className="pt-1">
+              <Code color="secondary">{activeStage.shape}</Code>
+            </article>
+          </VStack>
+        </article>
+
+        <article className="p-6 md:col-span-7">
+          <VStack gap={2}>
+            <HStack justify="between" vAlign="center">
+              <Text size="sm" color="secondary" className="font-mono">
+                Output
+              </Text>
+              <Text size="sm" color="accent" className="font-mono">
+                {activeStage.name} · {activeStage.metric}
+              </Text>
+            </HStack>
+
+            <motion.p
+              key={`${scenario.id}-${step}`}
+              initial={prefersReduced ? false : { opacity: 0.3, y: 3 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+              className={`min-h-[52px] text-base leading-relaxed ${
+                step === 0
+                  ? "text-[color:var(--color-text-disabled)]"
+                  : "text-[color:var(--color-text-primary)]"
+              }`}
+            >
+              {scenario.outputs[step]}
+              <span
+                aria-hidden="true"
+                className={`turbo-caret ${playing ? "" : "turbo-caret-paused"}`}
+              />
+            </motion.p>
+          </VStack>
+        </article>
+      </article>
     </Card>
   );
 }
