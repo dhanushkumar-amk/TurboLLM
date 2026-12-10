@@ -1,3 +1,5 @@
+@import "@astryxdesign/core/reset.css" layer(reset);
+@import "@astryxdesign/core/astryx.css" layer(astryx-base);
 @import "tailwindcss";
 
 @theme inline {

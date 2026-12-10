@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
+import {Theme} from "@astryxdesign/core/theme";
+import {themes, defaultThemeSlug, themeModes} from "@/astryx-themes";
 import "./globals.css";
-import "./landing.css";
-import "./redesign.css";
 
 export const metadata: Metadata = {
   title: "TurboLLM — The engine behind the answer",
@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className="h-full antialiased">
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col"><Theme theme={themes[defaultThemeSlug]} mode={themeModes[defaultThemeSlug] ?? "dark"}>{children}</Theme></body>
     </html>
   );
 }

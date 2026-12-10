@@ -49,7 +49,11 @@ class ServerTests(unittest.TestCase):
             })
             self.assertEqual(response.status_code, 200, response.text)
             self.assertEqual(response.json()["choices"][0]["message"]["content"], "tiny response")
-            self.assertEqual(client.get("/metrics").json()["requests_total"], 1)
+            metrics = client.get("/metrics").json()
+            self.assertEqual(metrics["requests_total"], 1)
+            self.assertEqual(metrics["prompt_tokens_total"], 2)
+            self.assertEqual(metrics["completion_tokens_total"], 1)
+            self.assertIsNotNone(metrics["request_latency_seconds_p50"])
 
     def test_rejects_unknown_model(self):
         with TestClient(create_app(Engine(TinyModel(), TinyTokenizer()))) as client:

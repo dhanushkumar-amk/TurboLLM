@@ -9,7 +9,12 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@astryxdesign/cli": "^0.7.22",
+    "@astryxdesign/core": "^0.7.22",
+    "@astryxdesign/theme-gothic": "^0.7.22",
+    "@astryxdesign/theme-neutral": "^0.7.22",
     "@base-ui/react": "^1.9.0",
+    "@stylexjs/stylex": "^0.19.2",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cn": "^0.5.2",

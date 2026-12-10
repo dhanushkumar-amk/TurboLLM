@@ -35,6 +35,18 @@ class Engine:
     requests_total: int = 0
     errors_total: int = 0
     elapsed_total: float = 0.0
+    completion_tokens_total: int = 0
+    prompt_tokens_total: int = 0
+    request_latency_seconds: list[float] = field(default_factory=list)
+
+    def record_completion(self, started: float, prompt_tokens: int, completion_tokens: int) -> None:
+        elapsed = time.perf_counter() - started
+        self.elapsed_total += elapsed
+        self.prompt_tokens_total += prompt_tokens
+        self.completion_tokens_total += completion_tokens
+        self.request_latency_seconds.append(elapsed)
+        if len(self.request_latency_seconds) > 1000:
+            del self.request_latency_seconds[:-1000]
 
     def __post_init__(self) -> None:
         if self.max_concurrent <= 0 or self.queue_limit < 0:
@@ -119,11 +131,24 @@ def create_app(engine: Engine | None = None) -> FastAPI:
         current = app.state.engine
         if current is None:
             return {"requests_total": 0, "errors_total": 0, "active_requests": 0}
+        latencies = sorted(current.request_latency_seconds)
+        def percentile(p: float) -> float | None:
+            if not latencies:
+                return None
+            position = (len(latencies) - 1) * p
+            lower = int(position)
+            upper = min(lower + 1, len(latencies) - 1)
+            return round(latencies[lower] + (latencies[upper] - latencies[lower]) * (position - lower), 3)
         return {
             "requests_total": current.requests_total,
             "errors_total": current.errors_total,
             "active_requests": len(current.active),
             "elapsed_seconds_total": round(current.elapsed_total, 3),
+            "prompt_tokens_total": current.prompt_tokens_total,
+            "completion_tokens_total": current.completion_tokens_total,
+            "request_latency_seconds_p50": percentile(0.5),
+            "request_latency_seconds_p95": percentile(0.95),
+            "cuda_memory_allocated_bytes": torch.cuda.memory_allocated() if torch.cuda.is_available() else None,
         }
 
     @app.post("/batch")
@@ -151,7 +176,8 @@ def create_app(engine: Engine | None = None) -> FastAPI:
             result = await run_in_threadpool(
                 generate, current.model, batch_ids, max_new_tokens=request.max_tokens
             )
-            current.elapsed_total += time.perf_counter() - started
+            current.record_completion(started, sum(item.shape[1] for item in encoded),
+                                      result.generated_tokens * len(encoded))
             return {"choices": [
                 {"index": index, "text": current.tokenizer.decode(
                     result.sequences[index, result.prompt_tokens:], skip_special_tokens=True
@@ -239,7 +265,7 @@ def create_app(engine: Engine | None = None) -> FastAPI:
                 sequences = result.sequences
                 prompt_tokens = result.prompt_tokens
                 generated_tokens = result.generated_tokens
-            current.elapsed_total += time.perf_counter() - started
+            current.record_completion(started, prompt_tokens, generated_tokens)
             text = current.tokenizer.decode(
                 sequences[0, prompt_tokens:], skip_special_tokens=True
             )
@@ -285,6 +311,7 @@ async def _admit(engine: Engine) -> bool:
 
 async def _stream_response(engine: Engine, request: ChatCompletionRequest, input_ids: torch.Tensor,
                            request_id: str):
+    started = time.perf_counter()
     tokenizer = engine.tokenizer
     prefix = ""
     generated_ids = []
@@ -315,6 +342,7 @@ async def _stream_response(engine: Engine, request: ChatCompletionRequest, input
         usage = {"prompt_tokens": int(input_ids.shape[1]),
                  "completion_tokens": len(generated_ids),
                  "total_tokens": int(input_ids.shape[1]) + len(generated_ids)}
+        engine.record_completion(started, usage["prompt_tokens"], usage["completion_tokens"])
         yield f"data: {json.dumps({'choices': [], 'usage': usage})}\n\n"
         yield "data: [DONE]\n\n"
     finally:
