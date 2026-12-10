@@ -1,16 +1,119 @@
-@import "@astryxdesign/core/reset.css" layer(reset);
-@import "@astryxdesign/core/astryx.css" layer(astryx-base);
-@import "tailwindcss";
+@layer reset, theme, base, astryx-base, astryx-theme, components, utilities;
 
-@theme inline {
-  --color-border: var(--border);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-foreground: var(--foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-destructive: var(--destructive);
-  --color-ring: var(--ring);
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
+@import "@astryxdesign/core/reset.css";
+@import "@astryxdesign/core/astryx.css";
+@import "@astryxdesign/core/tailwind-theme.css";
+@import "tailwindcss/utilities.css" layer(utilities);
+
+@layer base {
+  html {
+    background-color: var(--color-background-body);
+    color: var(--color-text-primary);
+    scroll-behavior: smooth;
+    scroll-padding-top: 88px;
+    overflow-x: clip;
+  }
+
+  body {
+    background-color: var(--color-background-body);
+    color: var(--color-text-primary);
+    overflow-x: clip;
+  }
+
+  ::selection {
+    background-color: var(--color-accent);
+    color: var(--color-on-accent);
+  }
+}
+
+@layer components {
+  .turbo-grid-backdrop {
+    background-image:
+      linear-gradient(to right, var(--color-border) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--color-border) 1px, transparent 1px);
+    background-size: 64px 64px;
+    mask-image: radial-gradient(ellipse 85% 75% at 50% 25%, black 15%, transparent 80%);
+    opacity: 0.45;
+  }
+
+  .turbo-dot-matrix {
+    background-image: radial-gradient(var(--color-border-emphasized) 1px, transparent 1px);
+    background-size: 20px 20px;
+    mask-image: radial-gradient(ellipse 80% 70% at 50% 50%, black 20%, transparent 85%);
+    opacity: 0.4;
+  }
+
+  .crafted-card {
+    position: relative;
+    transition:
+      border-color var(--duration-fast) var(--ease-standard),
+      transform var(--duration-medium-min) var(--ease-entrance),
+      box-shadow var(--duration-fast) var(--ease-standard);
+  }
+
+  .crafted-card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(
+      340px circle at var(--mx, 50%) var(--my, 50%),
+      var(--color-accent-muted),
+      transparent 70%
+    );
+    transition: opacity var(--duration-fast) var(--ease-standard);
+  }
+
+  @media (hover: hover) {
+    .crafted-card:hover {
+      border-color: var(--color-border-emphasized);
+    }
+
+    .crafted-card:hover::before {
+      opacity: 1;
+    }
+  }
+
+  .turbo-caret {
+    display: inline-block;
+    width: 2px;
+    height: 1.05em;
+    margin-left: 4px;
+    vertical-align: -2px;
+    background-color: var(--color-accent);
+    animation: turbo-blink 1s steps(1, end) infinite;
+  }
+
+  .turbo-caret-paused {
+    animation-play-state: paused;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@keyframes turbo-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .turbo-caret {
+    animation: none;
+  }
+
+  .crafted-card,
+  .crafted-card::before {
+    transition: none;
+  }
 }
