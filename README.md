@@ -8,6 +8,7 @@ An open PyTorch inference engine and interactive web study built around **`Qwen/
 Follow every operation from tokenization and `RMSNorm` to `RoPE`, grouped-query attention, `SwiGLU`, KV-cache allocation, continuous decode batching, and SSE streaming.
 
 [![Live Demo](https://img.shields.io/badge/Live_Demo-turbollm.vercel.app-F03603?style=flat-square&logo=vercel&logoColor=white)](https://turbollm.vercel.app/)
+[![CI](https://github.com/dhanushkumar-amk/TurboLLM/actions/workflows/ci.yml/badge.svg)](https://github.com/dhanushkumar-amk/TurboLLM/actions/workflows/ci.yml)
 ![PyTorch](https://img.shields.io/badge/PyTorch-FP16_CUDA-111111?style=flat-square&logo=pytorch&logoColor=white)
 ![Model](https://img.shields.io/badge/Model-Qwen2.5--0.5B-111111?style=flat-square)
 ![FastAPI](https://img.shields.io/badge/Serving-FastAPI_%2B_SSE-111111?style=flat-square&logo=fastapi&logoColor=white)
@@ -160,6 +161,9 @@ python -m unittest discover -s tests -v
 python scripts/verify_model.py
 python scripts/verify_cache.py
 ```
+
+- **Continuous Integration (`.github/workflows/ci.yml`)**: runs ESLint, Next.js production build, `npx astryx doctor --built .`, Python bytecode checks, and `unittest` on every push and PR to `main`.
+- **Automated Releases & Deploy (`.github/workflows/release.yml` + Vercel)**: pushing a `v*` tag verifies CI and publishes a GitHub Release; pushing to `main` deploys the web frontend to [turbollm.vercel.app](https://turbollm.vercel.app/).
 
 <details>
 <summary><strong>Individual layer & serving verifiers</strong></summary>
