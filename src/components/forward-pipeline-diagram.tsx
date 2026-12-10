@@ -1,0 +1,407 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { motion, useReducedMotion } from "motion/react";
+import { Check, Cpu, Layers3, Pause, Play, Sparkles } from "lucide-react";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { Code } from "@astryxdesign/core/Code";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Text } from "@astryxdesign/core/Text";
+import { VStack } from "@astryxdesign/core/VStack";
+
+const PHASES = [
+  { id: 0, label: "1  TOKENIZE & EMBED" },
+  { id: 1, label: "2  24× DECODER" },
+  { id: 2, label: "3  KV & DECODE" },
+] as const;
+
+const INPUT_NODES = [
+  { label: "Prompt -> IDs", done: true },
+  { label: "Embed (B, S, 896)", done: false },
+  { label: "Chat template", done: true },
+  { label: "Mask: causal", done: false },
+] as const;
+
+const DECODER_WORKERS = [
+  {
+    id: "norm",
+    title: "RMSNorm + RoPE",
+    file: "rms_norm.py · rope.py",
+    tags: ["FP32 norm", "64-dim", "rotary"],
+    pct: 100,
+    done: true,
+  },
+  {
+    id: "gqa",
+    title: "Grouped-Query Attention",
+    file: "attention.py",
+    tags: ["14 Q heads", "2 KV heads", "SDPA"],
+    pct: 72,
+    done: false,
+  },
+  {
+    id: "mlp",
+    title: "SwiGLU MLP + Residual",
+    file: "mlp.py · decoder.py",
+    tags: ["896", "4,864", "896"],
+    pct: 44,
+    done: false,
+  },
+] as const;
+
+const OUTPUT_BARS = [28, 42, 35, 58, 49, 76, 62, 88, 70, 94] as const;
+
+const TELEMETRY_NOTES = [
+  {
+    title: "Tokenizer & Embedding",
+    detail: "Maps messages into (B, S, 896) vectors · 151,936 tied vocabulary",
+    file: "turbo_llm/model.py",
+  },
+  {
+    title: "24× Transformer Decoder",
+    detail: "Runs RMSNorm -> RoPE -> 14:2 GQA -> SwiGLU across 24 layers",
+    file: "turbo_llm/layers/decoder.py",
+  },
+  {
+    title: "KV Cache & Next-Token Decode",
+    detail: "Retains (24, 2, B, S, 64) K/V states · 12 KB/token FP16",
+    file: "turbo_llm/cache.py",
+  },
+] as const;
+
+export default function ForwardPipelineDiagram() {
+  const [phase, setPhase] = useState(1);
+  const [playing, setPlaying] = useState(true);
+  const prefersReduced = useReducedMotion();
+
+  useEffect(() => {
+    if (!playing || prefersReduced) return;
+    const timer = window.setInterval(() => {
+      setPhase((current) => (current + 1) % PHASES.length);
+    }, 2800);
+    return () => window.clearInterval(timer);
+  }, [playing, prefersReduced]);
+
+  const activeNote = TELEMETRY_NOTES[phase];
+  const progressPct = phase === 0 ? 34 : phase === 1 ? 68 : 100;
+
+  return (
+    <Card
+      padding={0}
+      elevation="low"
+      className="overflow-hidden rounded-[16px] border border-[color:var(--color-border-emphasized)] bg-[color:var(--color-background-card)] shadow-[0_18px_48px_-24px_rgba(0,0,0,0.08)]"
+    >
+      <article className="border-b border-[color:var(--color-border)] bg-[#FAFAFA] px-5 py-4 md:px-7">
+        <HStack justify="between" vAlign="center" className="flex-wrap gap-3 pb-3">
+          <HStack gap={2} vAlign="center" className="flex-wrap">
+            {PHASES.map((item) => {
+              const isDone = item.id < phase;
+              const isActive = item.id === phase;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setPhase(item.id);
+                    setPlaying(false);
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-mono text-xs font-medium transition-colors ${
+                    isDone
+                      ? "border-[#16A34A]/35 bg-[#16A34A]/10 text-[#15803D]"
+                      : isActive
+                        ? "border-[#F03603]/45 bg-[#F03603]/10 text-[#F03603]"
+                        : "border-[color:var(--color-border)] bg-white text-[color:var(--color-text-secondary)] hover:border-[color:var(--color-border-emphasized)]"
+                  }`}
+                >
+                  {isDone && <Check size={12} strokeWidth={2.5} />}
+                  {item.label}
+                </button>
+              );
+            })}
+          </HStack>
+
+          <HStack gap={3} vAlign="center">
+            <VStack gap={0} hAlign="end" className="hidden sm:flex">
+              <Text size="sm" weight="semibold" className="font-mono text-xs">
+                MODEL BASELINE
+              </Text>
+              <Text size="sm" color="secondary" className="text-xs">
+                Qwen2.5-0.5B · FP16 CUDA
+              </Text>
+            </VStack>
+            <span
+              aria-hidden="true"
+              className="grid h-8 w-8 place-items-center rounded-[8px] border border-[#F03603]/30 bg-[#FFF5F2] text-[#F03603]"
+            >
+              <Cpu size={15} />
+            </span>
+          </HStack>
+        </HStack>
+
+        <article className="flex items-center gap-3 pt-1">
+          <Text size="sm" color="secondary" className="font-mono text-xs shrink-0">
+            FORWARD PASS
+          </Text>
+          <article className="h-1.5 flex-1 overflow-hidden rounded-full bg-[color:var(--color-track)]">
+            <motion.span
+              className="block h-full rounded-full bg-[#F03603]"
+              animate={{ width: `${progressPct}%` }}
+              transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+            />
+          </article>
+          <Text size="sm" weight="semibold" className="font-mono text-xs">
+            {progressPct}%
+          </Text>
+        </article>
+      </article>
+
+      <article className="p-5 md:p-7">
+        <article className="grid grid-cols-1 items-center gap-4 lg:grid-cols-[200px_28px_1fr_28px_132px_28px_210px] lg:gap-0">
+          <article className="rounded-[12px] border border-[color:var(--color-border)] bg-[#FAFAFA] p-3.5">
+            <VStack gap={2}>
+              <Text size="sm" color="secondary" className="font-mono text-xs">
+                INPUT QUEUE
+              </Text>
+              <VStack gap={2}>
+                {INPUT_NODES.map((node) => (
+                  <article
+                    key={node.label}
+                    className={`flex items-center justify-between gap-2 rounded-[8px] border px-3 py-2 text-xs font-mono ${
+                      node.done
+                        ? "border-[#16A34A]/30 bg-[#16A34A]/8 text-[#15803D]"
+                        : "border-[#F03603]/30 bg-white text-[#111111]"
+                    }`}
+                  >
+                    <span className="truncate">{node.label}</span>
+                    {node.done ? (
+                      <Check size={12} className="shrink-0 text-[#16A34A]" />
+                    ) : (
+                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#F03603]" />
+                    )}
+                  </article>
+                ))}
+              </VStack>
+            </VStack>
+          </article>
+
+          <svg
+            viewBox="0 0 28 160"
+            className="hidden h-40 w-7 lg:block"
+            fill="none"
+            aria-hidden="true"
+          >
+            <path d="M0 40 C14 40, 14 28, 28 28" stroke={phase >= 0 ? "#F03603" : "#D4D4D4"} strokeWidth="1.5" strokeOpacity="0.65" />
+            <path d="M0 80 L28 80" stroke={phase >= 1 ? "#F03603" : "#D4D4D4"} strokeWidth="1.5" strokeOpacity="0.85" />
+            <path d="M0 120 C14 120, 14 132, 28 132" stroke={phase >= 1 ? "#F03603" : "#D4D4D4"} strokeWidth="1.5" strokeOpacity="0.65" />
+          </svg>
+
+          <article className="rounded-[12px] border border-[color:var(--color-border)] bg-[#FAFAFA] p-3.5">
+            <VStack gap={2}>
+              <HStack justify="between" vAlign="center">
+                <Text size="sm" color="secondary" className="font-mono text-xs">
+                  24× DECODER BLOCKS
+                </Text>
+                <Text size="sm" color="accent" className="font-mono text-xs">
+                  {phase === 0 ? "34%" : phase === 1 ? "72%" : "100%"}
+                </Text>
+              </HStack>
+
+              <VStack gap={2}>
+                {DECODER_WORKERS.map((worker, idx) => {
+                  const isActiveRow = phase === 1 && idx === 1;
+                  const rowDone = worker.done || phase === 2;
+                  const fillWidth = rowDone ? 100 : phase === 0 ? 18 : worker.pct;
+                  return (
+                    <article
+                      key={worker.id}
+                      className={`rounded-[10px] border bg-white px-3.5 py-3 transition-colors ${
+                        isActiveRow
+                          ? "border-[#F03603]/55 shadow-[0_6px_18px_-10px_rgba(240,54,3,0.28)]"
+                          : "border-[color:var(--color-border)]"
+                      }`}
+                    >
+                      <VStack gap={2}>
+                        <HStack justify="between" vAlign="center" className="gap-2">
+                          <HStack gap={2} vAlign="center">
+                            <span
+                              className={`grid h-5 w-5 place-items-center rounded-full border ${
+                                rowDone
+                                  ? "border-[#16A34A] bg-[#16A34A]/10 text-[#16A34A]"
+                                  : isActiveRow
+                                    ? "border-[#F03603] bg-[#F03603]/10 text-[#F03603]"
+                                    : "border-[color:var(--color-border-emphasized)] text-[color:var(--color-text-secondary)]"
+                              }`}
+                            >
+                              {rowDone ? (
+                                <Check size={11} strokeWidth={2.5} />
+                              ) : (
+                                <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                              )}
+                            </span>
+                            <Text size="sm" weight="semibold">
+                              {worker.title}
+                            </Text>
+                          </HStack>
+                          <Text size="sm" color="secondary" className="hidden font-mono text-xs sm:inline">
+                            {worker.file}
+                          </Text>
+                        </HStack>
+
+                        <HStack gap={2} className="flex-wrap">
+                          {worker.tags.map((tag) => (
+                            <Text
+                              key={tag}
+                              size="sm"
+                              color={isActiveRow ? "accent" : "secondary"}
+                              className="font-mono text-xs"
+                            >
+                              {tag}
+                            </Text>
+                          ))}
+                        </HStack>
+
+                        <article className="h-1.5 w-full overflow-hidden rounded-full bg-[color:var(--color-track)]">
+                          <motion.span
+                            className={`block h-full rounded-full ${
+                              rowDone ? "bg-[#16A34A]" : "bg-[#F03603]"
+                            }`}
+                            animate={{ width: `${fillWidth}%` }}
+                            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                          />
+                        </article>
+                      </VStack>
+                    </article>
+                  );
+                })}
+              </VStack>
+            </VStack>
+          </article>
+
+          <svg
+            viewBox="0 0 28 160"
+            className="hidden h-40 w-7 lg:block"
+            fill="none"
+            aria-hidden="true"
+          >
+            <path d="M0 28 C14 28, 14 74, 28 80" stroke={phase >= 1 ? "#F03603" : "#D4D4D4"} strokeWidth="1.5" strokeOpacity="0.65" />
+            <path d="M0 80 L28 80" stroke={phase >= 1 ? "#F03603" : "#D4D4D4"} strokeWidth="1.5" strokeOpacity="0.85" />
+            <path d="M0 132 C14 132, 14 86, 28 80" stroke={phase >= 2 ? "#F03603" : "#D4D4D4"} strokeWidth="1.5" strokeOpacity="0.65" />
+          </svg>
+
+          <article className="flex flex-col items-center justify-center gap-3 py-2">
+            <Code color="secondary" className="text-xs">
+              12 KB / tok
+            </Code>
+            <motion.article
+              animate={
+                phase === 2 && !prefersReduced
+                  ? { scale: [1, 1.06, 1] }
+                  : { scale: 1 }
+              }
+              transition={{ duration: 0.6 }}
+              className={`grid h-14 w-14 rotate-45 place-items-center rounded-[12px] border-2 bg-[#111111] text-white shadow-md ${
+                phase === 2 ? "border-[#F03603]" : "border-[#2E2E2E]"
+              }`}
+            >
+              <Layers3 size={20} className="-rotate-45 text-[#F03603]" />
+            </motion.article>
+            <VStack gap={0} hAlign="center" className="text-center">
+              <Text size="sm" weight="semibold">
+                KV cache gate
+              </Text>
+              <Text size="sm" color="secondary" className="text-xs">
+                (24, 2, S, 64)
+              </Text>
+            </VStack>
+          </article>
+
+          <svg
+            viewBox="0 0 28 60"
+            className="hidden h-14 w-7 lg:block"
+            fill="none"
+            aria-hidden="true"
+          >
+            <path
+              d="M0 30 L24 30 M19 25 L25 30 L19 35"
+              stroke={phase === 2 ? "#F03603" : "#A3A3A3"}
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+
+          <article
+            className={`rounded-[12px] border p-4 transition-colors ${
+              phase === 2
+                ? "border-[#F03603] bg-[#FFF8F6]"
+                : "border-[color:var(--color-border-emphasized)] bg-[#FAFAFA]"
+            }`}
+          >
+            <VStack gap={3}>
+              <HStack justify="between" vAlign="center">
+                <Text size="sm" weight="semibold">
+                  Streamed Output
+                </Text>
+                <span
+                  aria-hidden="true"
+                  className={`h-2 w-2 rounded-full ${
+                    phase === 2 ? "bg-[#F03603]" : "bg-[#A3A3A3]"
+                  }`}
+                />
+              </HStack>
+
+              <Text size="sm" color="accent" className="font-mono text-xs">
+                151,936 logits · 27.9 tok/s
+              </Text>
+
+              <article className="flex h-16 items-end gap-1.5 pt-2">
+                {OUTPUT_BARS.map((height, idx) => {
+                  const activeCount = phase === 0 ? 3 : phase === 1 ? 6 : 10;
+                  const lit = idx < activeCount;
+                  return (
+                    <motion.span
+                      key={idx}
+                      className={`flex-1 rounded-t-[3px] ${
+                        lit ? "bg-[#F03603]" : "bg-[#E5E5E5]"
+                      }`}
+                      animate={{ height: `${height}%` }}
+                      transition={{ duration: 0.35, delay: idx * 0.03 }}
+                    />
+                  );
+                })}
+              </article>
+
+              <Text size="sm" color="secondary" className="font-mono text-xs">
+                {phase === 2 ? "TTFT 38.9 ms · greedy 100%" : "Streaming decode step"}
+              </Text>
+            </VStack>
+          </article>
+        </article>
+      </article>
+
+      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[color:var(--color-border)] bg-[#FAFAFA] px-5 py-3.5 md:px-7">
+        <HStack gap={2} vAlign="center" className="flex-wrap">
+          <Sparkles size={14} className="text-[#F03603]" />
+          <Text size="sm" weight="semibold" color="accent" className="font-mono">
+            {activeNote.title}
+          </Text>
+          <Text size="sm" color="secondary">
+            · {activeNote.detail}
+          </Text>
+        </HStack>
+
+        <HStack gap={2} vAlign="center">
+          <Code color="secondary">{activeNote.file}</Code>
+          <Button
+            label={playing ? "Pause" : "Play"}
+            variant="secondary"
+            size="sm"
+            icon={playing ? <Pause size={13} /> : <Play size={13} />}
+            onClick={() => setPlaying((v) => !v)}
+          />
+        </HStack>
+      </footer>
+    </Card>
+  );
+}

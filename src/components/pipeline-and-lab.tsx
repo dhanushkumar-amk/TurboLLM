@@ -1,11 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Cpu, Database, Gauge, GitBranch } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
+import { Cpu, Database, Gauge } from "lucide-react";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Code } from "@astryxdesign/core/Code";
-import { Divider } from "@astryxdesign/core/Divider";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Heading } from "@astryxdesign/core/Heading";
 import { ProgressBar } from "@astryxdesign/core/ProgressBar";
@@ -13,76 +12,16 @@ import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/Segme
 import { Slider } from "@astryxdesign/core/Slider";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
-import { CraftedCard, ParallaxLayer, ScrollReveal } from "@/components/motion-primitives";
-
-const PIPELINE_STEPS = [
-  {
-    id: "embed",
-    index: "01",
-    title: "Tokenizer & Embedding",
-    module: "turbo_llm/model.py",
-    shape: "(B, S) -> (B, S, 896)",
-    detail: "Maps prompt tokens into 896-dim embeddings tied to the output vocabulary.",
-    note: "151,936 vocab · Tied weights",
-  },
-  {
-    id: "norm",
-    index: "02",
-    title: "Pre-Attention RMSNorm",
-    module: "turbo_llm/layers/rms_norm.py",
-    shape: "(B, S, 896) -> FP32 -> FP16",
-    detail: "Normalizes hidden states in FP32 precision, then casts back to FP16.",
-    note: "Exact Qwen2RMSNorm parity",
-  },
-  {
-    id: "gqa",
-    index: "03",
-    title: "RoPE & Grouped-Query Attention",
-    module: "turbo_llm/layers/attention.py",
-    shape: "Q: (B, 14, S, 64) · K/V: (B, 2, S, 64)",
-    detail: "Applies rotary embeddings and shares 2 KV heads across 14 query heads.",
-    note: "7:1 GQA ratio · Eager or SDPA",
-  },
-  {
-    id: "mlp",
-    index: "04",
-    title: "Residual & SwiGLU MLP",
-    module: "turbo_llm/layers/mlp.py",
-    shape: "896 -> 4,864 -> 896",
-    detail: "Gated SiLU projection across 24 identical transformer decoder blocks.",
-    note: "24 decoder layers",
-  },
-  {
-    id: "kv",
-    index: "05",
-    title: "KV Cache & Paged Allocator",
-    module: "turbo_llm/cache.py",
-    shape: "(24, 2, B, 2, S_cached, 64)",
-    detail: "Caches rotated K/V states so decode appends one token per step.",
-    note: "12 KB/tok · 0.375 GiB @ 32K",
-  },
-  {
-    id: "sample",
-    index: "06",
-    title: "Logits, Sampling & Scheduler",
-    module: "turbo_llm/scheduler.py",
-    shape: "(B, 1, 896) -> (B, 151,936)",
-    detail: "Emits next-token logits with greedy, top-k, top-p, and continuous batching.",
-    note: "Token-boundary admission",
-  },
-] as const;
+import ForwardPipelineDiagram from "@/components/forward-pipeline-diagram";
+import { CraftedCard, ScrollReveal } from "@/components/motion-primitives";
 
 const CONTEXT_STOPS = [512, 1024, 2048, 4096, 8192, 16384, 32768] as const;
 
 export default function PipelineAndLab() {
-  const [selectedStageId, setSelectedStageId] = useState<string>("gqa");
   const [labTab, setLabTab] = useState<string>("memory");
   const [contextIndex, setContextIndex] = useState<number>(3);
   const [requests, setRequests] = useState<number>(4);
   const prefersReduced = useReducedMotion();
-
-  const activeStage =
-    PIPELINE_STEPS.find((item) => item.id === selectedStageId) ?? PIPELINE_STEPS[2];
 
   const contextTokens = CONTEXT_STOPS[contextIndex] ?? 4096;
   // Exact formula from architecture.md: 2 tensors * 24 layers * 2 KV heads * 64 head_dim * 2 bytes (FP16)
@@ -124,109 +63,9 @@ export default function PipelineAndLab() {
               </article>
             </ScrollReveal>
 
-            <article className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-8">
-              <ParallaxLayer offsetY={20} className="lg:col-span-5">
-                <nav
-                  aria-label="Forward pass pipeline stages"
-                  className="flex flex-col overflow-hidden rounded-[var(--radius-container)] border border-[color:var(--color-border)] bg-[color:var(--color-background-card)] divide-y divide-[color:var(--color-border)]"
-                >
-                  {PIPELINE_STEPS.map((item) => {
-                    const isSelected = item.id === activeStage.id;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => setSelectedStageId(item.id)}
-                        aria-current={isSelected ? "step" : undefined}
-                        className={`relative flex items-center justify-between gap-4 px-5 py-4 text-left transition-colors ${
-                          isSelected
-                            ? "bg-[color:var(--color-background-muted)]"
-                            : "hover:bg-[color:var(--color-background-surface)]"
-                        }`}
-                      >
-                        <HStack gap={3} vAlign="center">
-                          <Text
-                            size="xsm"
-                            color={isSelected ? "accent" : "secondary"}
-                            className="font-mono"
-                          >
-                            {item.index}
-                          </Text>
-                          <Text
-                            weight="medium"
-                            color={isSelected ? "primary" : "secondary"}
-                          >
-                            {item.title}
-                          </Text>
-                        </HStack>
-
-                        {isSelected && (
-                          <motion.span
-                            layoutId="pipeline-indicator"
-                            transition={{ type: "spring", stiffness: 360, damping: 30 }}
-                            className="h-5 w-[3px] rounded-full bg-[color:var(--color-accent)]"
-                          />
-                        )}
-                      </button>
-                    );
-                  })}
-                </nav>
-              </ParallaxLayer>
-
-              <ParallaxLayer offsetY={-18} className="lg:col-span-7">
-                <CraftedCard padding={6} elevation="low">
-                  <AnimatePresence mode="wait">
-                    <motion.article
-                      key={activeStage.id}
-                      initial={prefersReduced ? false : { opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={prefersReduced ? undefined : { opacity: 0, y: -8 }}
-                      transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-                    >
-                      <VStack gap={5}>
-                        <HStack justify="between" vAlign="center" className="flex-wrap gap-2">
-                          <HStack gap={2} vAlign="center">
-                            <GitBranch
-                              size={16}
-                              className="text-[color:var(--color-icon-accent)]"
-                            />
-                            <Text size="xsm" color="accent" className="font-mono">
-                              STAGE {activeStage.index}
-                            </Text>
-                          </HStack>
-                          <Code color="secondary">{activeStage.module}</Code>
-                        </HStack>
-
-                        <Heading level={3} className="!text-2xl !tracking-tight">
-                          {activeStage.title}
-                        </Heading>
-
-                        <article className="rounded-[var(--radius-element)] border border-[color:var(--color-border-emphasized)] bg-[color:var(--color-background-body)] px-4 py-3">
-                          <Text size="xsm" color="secondary" className="block font-mono">
-                            Tensor transformation
-                          </Text>
-                          <Text size="lg" color="accent" className="font-mono">
-                            {activeStage.shape}
-                          </Text>
-                        </article>
-
-                        <Text color="secondary" className="leading-relaxed">
-                          {activeStage.detail}
-                        </Text>
-
-                        <Divider />
-
-                        <HStack justify="between" vAlign="center" className="flex-wrap gap-2">
-                          <Text size="xsm" color="secondary" className="font-mono">
-                            {activeStage.note}
-                          </Text>
-                        </HStack>
-                      </VStack>
-                    </motion.article>
-                  </AnimatePresence>
-                </CraftedCard>
-              </ParallaxLayer>
-            </article>
+            <ScrollReveal y={20}>
+              <ForwardPipelineDiagram />
+            </ScrollReveal>
           </VStack>
         </section>
       </section>
