@@ -57,7 +57,12 @@ export default function MethodAndClosing() {
             <ParallaxLayer offsetY={20} className="lg:col-span-5">
               <ScrollReveal>
                 <VStack gap={4}>
-                  <Text type="label" color="accent" className="font-mono tracking-wider">
+                  <Text
+                    size="base"
+                    color="accent"
+                    weight="medium"
+                    className="font-mono !text-[12px] tracking-wider"
+                  >
                     05 / METHOD
                   </Text>
                   <Heading
@@ -125,7 +130,12 @@ export default function MethodAndClosing() {
               <article className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
                 <ParallaxLayer offsetY={12} className="lg:col-span-6">
                   <VStack gap={4}>
-                    <Text type="label" color="accent" className="font-mono tracking-wider">
+                    <Text
+                      size="base"
+                      color="accent"
+                      weight="medium"
+                      className="font-mono !text-[12px] tracking-wider"
+                    >
                       START EXPLORING
                     </Text>
                     <Heading
@@ -172,7 +182,7 @@ export default function MethodAndClosing() {
         <section className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-4 px-6 md:px-8">
           <HStack gap={2} vAlign="center">
             <TurboLogo size="sm" />
-            <Text size="xsm" color="secondary" className="hidden sm:inline">
+            <Text size="base" color="secondary" className="hidden !text-[13px] sm:inline">
               · Built to understand LLM inference.
             </Text>
           </HStack>

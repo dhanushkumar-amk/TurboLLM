@@ -46,7 +46,12 @@ export default function PipelineAndLab() {
             <ScrollReveal>
               <article className="grid grid-cols-1 items-end gap-6 lg:grid-cols-12">
                 <VStack gap={2} className="lg:col-span-7">
-                  <Text type="label" color="accent" className="font-mono tracking-wider">
+                  <Text
+                    size="base"
+                    color="accent"
+                    weight="medium"
+                    className="font-mono !text-[12px] tracking-wider"
+                  >
                     02 / PIPELINE
                   </Text>
                   <Heading
@@ -58,7 +63,7 @@ export default function PipelineAndLab() {
                   </Heading>
                 </VStack>
                 <Text color="secondary" className="leading-relaxed lg:col-span-5 lg:text-right">
-                  Select a stage to inspect shapes and code.
+                  Select a phase to inspect live data flow.
                 </Text>
               </article>
             </ScrollReveal>
@@ -80,7 +85,12 @@ export default function PipelineAndLab() {
             <ScrollReveal>
               <article className="grid grid-cols-1 items-end gap-6 lg:grid-cols-12">
                 <VStack gap={2} className="lg:col-span-7">
-                  <Text type="label" color="accent" className="font-mono tracking-wider">
+                  <Text
+                    size="base"
+                    color="accent"
+                    weight="medium"
+                    className="font-mono !text-[12px] tracking-wider"
+                  >
                     03 / MEMORY LAB
                   </Text>
                   <Heading
@@ -97,12 +107,12 @@ export default function PipelineAndLab() {
               </article>
             </ScrollReveal>
 
-            <ScrollReveal y={26}>
-              <CraftedCard padding={0} elevation="med">
-                <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[color:var(--color-border)] bg-[color:var(--color-background-surface)] px-6 py-4">
-                  <HStack gap={2} vAlign="center">
+            <ScrollReveal y={24}>
+              <CraftedCard padding={0} elevation="low">
+                <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[color:var(--color-border)] bg-[#FAFAFA] px-6 py-4">
+                  <HStack gap={2} vAlign="center" className="flex-wrap">
                     <Badge label="MODEL ESTIMATE" variant="orange" />
-                    <Text size="sm" weight="medium" className="font-mono">
+                    <Text size="base" weight="medium" className="font-mono !text-[13px]">
                       24L × 2KV × 64D × K/V × FP16 = 12,288 B/tok
                     </Text>
                   </HStack>
@@ -159,17 +169,17 @@ export default function PipelineAndLab() {
                         }
                       />
 
-                      <Text size="xsm" color="secondary">
+                      <Text size="base" color="secondary" className="!text-[13px]">
                         Baseline: 32K tokens at 1 sequence = <Code>0.375 GiB</Code>.
                       </Text>
                     </VStack>
 
-                    <article className="rounded-[var(--radius-container)] border border-[color:var(--color-border)] bg-[color:var(--color-background-body)] p-6 md:col-span-6">
+                    <article className="rounded-[12px] border border-[color:var(--color-border)] bg-[#FAFAFA] p-6 md:col-span-6">
                       <VStack gap={5}>
                         <HStack justify="between" vAlign="center">
                           <HStack gap={2} vAlign="center">
                             <Cpu size={16} className="text-[color:var(--color-icon-accent)]" />
-                            <Text size="xsm" color="secondary" className="font-mono">
+                            <Text size="base" color="secondary" className="font-mono !text-[12px]">
                               RTX 3050 · 8.0 GiB BUDGET
                             </Text>
                           </HStack>
@@ -189,7 +199,7 @@ export default function PipelineAndLab() {
                               ? `${cacheMiB.toFixed(0)} MiB`
                               : `${cacheGiB.toFixed(3)} GiB`}
                           </Text>
-                          <Text size="xsm" color="secondary">
+                          <Text size="base" color="secondary" className="!text-[13px]">
                             Estimated KV-cache allocation across {requests} active{" "}
                             {requests === 1 ? "sequence" : "sequences"}
                           </Text>
@@ -205,18 +215,18 @@ export default function PipelineAndLab() {
 
                         <article className="grid grid-cols-2 gap-4 border-t border-[color:var(--color-border)] pt-4">
                           <VStack gap={0.5}>
-                            <Text size="xsm" color="secondary">
+                            <Text size="base" color="secondary" className="!text-[13px]">
                               Per sequence
                             </Text>
-                            <Text weight="semibold" className="font-mono tabular-nums">
+                            <Text size="base" weight="semibold" className="font-mono tabular-nums">
                               {(cacheMiB / requests).toFixed(1)} MiB
                             </Text>
                           </VStack>
                           <VStack gap={0.5}>
-                            <Text size="xsm" color="secondary">
+                            <Text size="base" color="secondary" className="!text-[13px]">
                               KV share of 8 GiB
                             </Text>
-                            <Text weight="semibold" className="font-mono tabular-nums">
+                            <Text size="base" weight="semibold" className="font-mono tabular-nums">
                               {kvPercent.toFixed(1)}%
                             </Text>
                           </VStack>
@@ -242,20 +252,20 @@ export default function PipelineAndLab() {
                       <Text color="secondary">
                         Active requests keep compact caches and batch together at decode.
                       </Text>
-                      <HStack gap={4} className="border-t border-[color:var(--color-border)] pt-4">
+                      <HStack gap={5} className="border-t border-[color:var(--color-border)] pt-4">
                         <VStack gap={0.5}>
-                          <Text size="xsm" color="secondary">
+                          <Text size="base" color="secondary" className="!text-[13px]">
                             Visible lanes
                           </Text>
-                          <Text weight="semibold" className="font-mono">
+                          <Text size="base" weight="semibold" className="font-mono">
                             {Math.min(requests, 8)} / {requests}
                           </Text>
                         </VStack>
                         <VStack gap={0.5}>
-                          <Text size="xsm" color="secondary">
+                          <Text size="base" color="secondary" className="!text-[13px]">
                             Batch mode
                           </Text>
-                          <Text weight="semibold" color="accent" className="font-mono">
+                          <Text size="base" weight="semibold" color="accent" className="font-mono">
                             Continuous decode
                           </Text>
                         </VStack>
@@ -269,9 +279,9 @@ export default function PipelineAndLab() {
                         return (
                           <article
                             key={index}
-                            className="flex items-center gap-3 rounded-[var(--radius-element)] border border-[color:var(--color-border)] bg-[color:var(--color-background-body)] px-4 py-2.5"
+                            className="flex items-center gap-3 rounded-[8px] border border-[color:var(--color-border)] bg-[#FAFAFA] px-4 py-2.5"
                           >
-                            <Text size="xsm" color="secondary" className="w-9 font-mono">
+                            <Text size="base" color="secondary" className="w-10 font-mono !text-[12px]">
                               R{String(index + 1).padStart(2, "0")}
                             </Text>
                             <article className="relative h-2 flex-1 overflow-hidden rounded-full bg-[color:var(--color-track)]">
@@ -292,7 +302,7 @@ export default function PipelineAndLab() {
                             </article>
                             <Badge
                               label={phase}
-                              variant={phase === "decode" ? "orange" : phase === "prefill" ? "neutral" : "neutral"}
+                              variant={phase === "decode" ? "orange" : "neutral"}
                             />
                           </article>
                         );

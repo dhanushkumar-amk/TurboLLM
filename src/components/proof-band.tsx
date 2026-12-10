@@ -1,6 +1,5 @@
 "use client";
 
-import { Grid } from "@astryxdesign/core/Grid";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { CountUpMetric, ScrollReveal } from "@/components/motion-primitives";
@@ -16,16 +15,13 @@ export default function ProofBand() {
   return (
     <section
       aria-label="Model architecture baseline"
-      className="border-b border-[color:var(--color-border)] bg-[color:var(--color-background-surface)] py-8"
+      className="border-b border-[color:var(--color-border)] bg-[#FAFAFA]"
     >
       <section className="mx-auto max-w-[1200px] px-6 md:px-8">
-        <Grid columns={{ minWidth: 200, max: 4 }} gap={5}>
+        <article className="grid grid-cols-2 divide-y divide-[color:var(--color-border)] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
           {FACTS.map((fact, idx) => (
-            <ScrollReveal key={fact.label} delay={idx * 0.06} y={14}>
-              <VStack
-                gap={1}
-                className="border-l border-[color:var(--color-border)] pl-4"
-              >
+            <ScrollReveal key={fact.label} delay={idx * 0.05} y={10}>
+              <VStack gap={1} className="px-4 py-7 sm:px-6 first:pl-0">
                 <Text
                   size="2xl"
                   weight="semibold"
@@ -33,13 +29,13 @@ export default function ProofBand() {
                 >
                   <CountUpMetric value={fact.value} suffix={fact.suffix} />
                 </Text>
-                <Text size="xsm" color="secondary">
+                <Text size="base" color="secondary" className="!text-[13px]">
                   {fact.label}
                 </Text>
               </VStack>
             </ScrollReveal>
           ))}
-        </Grid>
+        </article>
       </section>
     </section>
   );

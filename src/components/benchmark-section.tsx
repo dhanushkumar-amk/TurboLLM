@@ -2,7 +2,6 @@
 
 import { Badge } from "@astryxdesign/core/Badge";
 import { Code } from "@astryxdesign/core/Code";
-import { Grid } from "@astryxdesign/core/Grid";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Text } from "@astryxdesign/core/Text";
@@ -43,12 +42,17 @@ export default function BenchmarkSection({
     >
       <section className="mx-auto max-w-[1200px] px-6 md:px-8">
         <VStack gap={8}>
-          <ParallaxLayer offsetY={14}>
+          <ParallaxLayer offsetY={12}>
             <ScrollReveal>
               <article className="grid grid-cols-1 items-end gap-6 lg:grid-cols-12">
                 <VStack gap={2} className="lg:col-span-7">
                   <HStack gap={2} vAlign="center">
-                    <Text type="label" color="accent" className="font-mono tracking-wider">
+                    <Text
+                      size="base"
+                      color="accent"
+                      weight="medium"
+                      className="font-mono !text-[12px] tracking-wider"
+                    >
                       04 / BENCHMARKS
                     </Text>
                     {gpuName && <Badge label={gpuName} variant="neutral" />}
@@ -70,11 +74,11 @@ export default function BenchmarkSection({
 
           {report && runs.length > 0 ? (
             <>
-              <Grid columns={{ minWidth: 210, max: 4 }} gap={4}>
-                <ScrollReveal delay={0} y={18}>
-                  <CraftedCard padding={5}>
-                    <VStack gap={2}>
-                      <Text size="xsm" color="secondary">
+              <ScrollReveal y={16}>
+                <CraftedCard padding={0} elevation="none">
+                  <article className="grid grid-cols-1 divide-y divide-[color:var(--color-border)] sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-y-0">
+                    <VStack gap={2} className="p-6">
+                      <Text size="base" color="secondary" className="!text-[13px]">
                         Median TTFT (C1)
                       </Text>
                       <Text size="3xl" weight="semibold" className="font-mono tracking-tight">
@@ -84,17 +88,13 @@ export default function BenchmarkSection({
                           "Unavailable"
                         )}
                       </Text>
-                      <Text size="xsm" color="secondary" className="font-mono">
+                      <Text size="base" color="secondary" className="font-mono !text-[12px]">
                         Short prompt · 68 in
                       </Text>
                     </VStack>
-                  </CraftedCard>
-                </ScrollReveal>
 
-                <ScrollReveal delay={0.07} y={18}>
-                  <CraftedCard padding={5}>
-                    <VStack gap={2}>
-                      <Text size="xsm" color="secondary">
+                    <VStack gap={2} className="p-6">
+                      <Text size="base" color="secondary" className="!text-[13px]">
                         Output throughput
                       </Text>
                       <Text
@@ -109,17 +109,13 @@ export default function BenchmarkSection({
                           "Unavailable"
                         )}
                       </Text>
-                      <Text size="xsm" color="secondary" className="font-mono">
+                      <Text size="base" color="secondary" className="font-mono !text-[12px]">
                         Streamed C1 rate
                       </Text>
                     </VStack>
-                  </CraftedCard>
-                </ScrollReveal>
 
-                <ScrollReveal delay={0.14} y={18}>
-                  <CraftedCard padding={5}>
-                    <VStack gap={2}>
-                      <Text size="xsm" color="secondary">
+                    <VStack gap={2} className="p-6">
+                      <Text size="base" color="secondary" className="!text-[13px]">
                         TPOT estimate (p50)
                       </Text>
                       <Text size="3xl" weight="semibold" className="font-mono tracking-tight">
@@ -129,17 +125,13 @@ export default function BenchmarkSection({
                           "Unavailable"
                         )}
                       </Text>
-                      <Text size="xsm" color="secondary" className="font-mono">
+                      <Text size="base" color="secondary" className="font-mono !text-[12px]">
                         Per-token decode pace
                       </Text>
                     </VStack>
-                  </CraftedCard>
-                </ScrollReveal>
 
-                <ScrollReveal delay={0.21} y={18}>
-                  <CraftedCard padding={5}>
-                    <VStack gap={2}>
-                      <Text size="xsm" color="secondary">
+                    <VStack gap={2} className="p-6">
+                      <Text size="base" color="secondary" className="!text-[13px]">
                         Greedy consistency
                       </Text>
                       <Text size="3xl" weight="semibold" className="font-mono tracking-tight">
@@ -149,19 +141,19 @@ export default function BenchmarkSection({
                           `${workloadCount} workloads`
                         )}
                       </Text>
-                      <Text size="xsm" color="secondary" className="font-mono">
+                      <Text size="base" color="secondary" className="font-mono !text-[12px]">
                         {workloadCount} workloads · C1 &amp; C2
                       </Text>
                     </VStack>
-                  </CraftedCard>
-                </ScrollReveal>
-              </Grid>
+                  </article>
+                </CraftedCard>
+              </ScrollReveal>
 
               <ScrollReveal y={20}>
                 <HomeBenchmarkCharts runs={runs} />
               </ScrollReveal>
 
-              <Text size="xsm" color="secondary">
+              <Text size="base" color="secondary" className="!text-[13px]">
                 Preliminary local run · 3 requests per workload · TPOT estimated from streamed
                 output.
               </Text>

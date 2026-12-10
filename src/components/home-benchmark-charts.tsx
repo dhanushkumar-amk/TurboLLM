@@ -55,11 +55,11 @@ function LatencyChart({
             <Text weight="semibold" size="base">
               {title}
             </Text>
-            <Text size="xsm" color="secondary">
+            <Text size="base" color="secondary" className="!text-[12px]">
               {caption}
             </Text>
           </VStack>
-          <Text size="xsm" color="secondary" className="font-mono">
+          <Text size="base" color="secondary" className="font-mono !text-[12px]">
             ms
           </Text>
         </HStack>
@@ -127,19 +127,19 @@ function LatencyChart({
         <HStack gap={4} vAlign="center">
           <HStack gap={1.5} vAlign="center">
             <span className="h-[3px] w-3 rounded-full bg-[#f03603]" />
-            <Text size="xsm" color="secondary" className="font-mono">
+            <Text size="base" color="secondary" className="font-mono !text-[12px]">
               p50
             </Text>
           </HStack>
           <HStack gap={1.5} vAlign="center">
             <span className="h-[3px] w-3 rounded-full bg-[#d97706]" />
-            <Text size="xsm" color="secondary" className="font-mono">
+            <Text size="base" color="secondary" className="font-mono !text-[12px]">
               p95
             </Text>
           </HStack>
           <HStack gap={1.5} vAlign="center">
             <span className="h-[3px] w-3 rounded-full bg-[#5c5450]" />
-            <Text size="xsm" color="secondary" className="font-mono">
+            <Text size="base" color="secondary" className="font-mono !text-[12px]">
               p99
             </Text>
           </HStack>
@@ -175,11 +175,11 @@ function RateChart({
             <Text weight="semibold" size="base">
               {title}
             </Text>
-            <Text size="xsm" color="secondary">
+            <Text size="base" color="secondary" className="!text-[12px]">
               {note}
             </Text>
           </VStack>
-          <Text size="xsm" color="secondary" className="font-mono">
+          <Text size="base" color="secondary" className="font-mono !text-[12px]">
             {unit}
           </Text>
         </HStack>
@@ -225,7 +225,7 @@ function RateChart({
           </ResponsiveContainer>
         </article>
 
-        <Text size="xsm" color="secondary" className="font-mono">
+        <Text size="base" color="secondary" className="font-mono !text-[12px]">
           TurboLLM · measured local series
         </Text>
       </VStack>
@@ -317,7 +317,7 @@ export default function HomeBenchmarkCharts({ runs }: { runs: Run[] }) {
           <SegmentedControlItem value="table" label="Run table" />
         </SegmentedControl>
 
-        <Text size="xsm" color="secondary" className="font-mono">
+        <Text size="base" color="secondary" className="font-mono !text-[13px]">
           {runs.length} recorded local configurations
         </Text>
       </HStack>
@@ -335,7 +335,7 @@ export default function HomeBenchmarkCharts({ runs }: { runs: Run[] }) {
               <article className="overflow-x-auto">
                 <table className="w-full border-collapse text-left">
                   <thead>
-                    <tr className="border-b border-[color:var(--color-border)] bg-[color:var(--color-background-surface)]">
+                    <tr className="border-b border-[color:var(--color-border)] bg-[#FAFAFA]">
                       <th className="px-5 py-3.5 text-xs font-medium text-[color:var(--color-text-secondary)]">
                         Workload
                       </th>
@@ -360,7 +360,7 @@ export default function HomeBenchmarkCharts({ runs }: { runs: Run[] }) {
                     {runs.map((run) => (
                       <tr
                         key={`${run.workload}-${run.concurrency}`}
-                        className="hover:bg-[color:var(--color-background-surface)]"
+                        className="hover:bg-[#FAFAFA]"
                       >
                         <td className="px-5 py-3.5 font-mono text-xs text-[color:var(--color-text-primary)]">
                           {run.workload}

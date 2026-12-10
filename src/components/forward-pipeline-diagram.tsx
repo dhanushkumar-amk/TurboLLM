@@ -28,7 +28,7 @@ const DECODER_WORKERS = [
     id: "norm",
     title: "RMSNorm + RoPE",
     file: "rms_norm.py · rope.py",
-    tags: ["FP32 norm", "64-dim", "rotary"],
+    tags: ["FP32 norm", "64-dim rotary"],
     pct: 100,
     done: true,
   },
@@ -44,7 +44,7 @@ const DECODER_WORKERS = [
     id: "mlp",
     title: "SwiGLU MLP + Residual",
     file: "mlp.py · decoder.py",
-    tags: ["896", "4,864", "896"],
+    tags: ["896 → 4,864 → 896", "SiLU gate"],
     pct: 44,
     done: false,
   },
@@ -93,7 +93,7 @@ export default function ForwardPipelineDiagram() {
       className="overflow-hidden rounded-[16px] border border-[color:var(--color-border-emphasized)] bg-[color:var(--color-background-card)] shadow-[0_18px_48px_-24px_rgba(0,0,0,0.08)]"
     >
       <article className="border-b border-[color:var(--color-border)] bg-[#FAFAFA] px-5 py-4 md:px-7">
-        <HStack justify="between" vAlign="center" className="flex-wrap gap-3 pb-3">
+        <HStack justify="between" vAlign="center" className="flex-wrap gap-3 pb-3.5">
           <HStack gap={2} vAlign="center" className="flex-wrap">
             {PHASES.map((item) => {
               const isDone = item.id < phase;
@@ -106,7 +106,7 @@ export default function ForwardPipelineDiagram() {
                     setPhase(item.id);
                     setPlaying(false);
                   }}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-mono text-xs font-medium transition-colors ${
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-mono text-[12px] font-medium transition-colors ${
                     isDone
                       ? "border-[#16A34A]/35 bg-[#16A34A]/10 text-[#15803D]"
                       : isActive
@@ -114,7 +114,7 @@ export default function ForwardPipelineDiagram() {
                         : "border-[color:var(--color-border)] bg-white text-[color:var(--color-text-secondary)] hover:border-[color:var(--color-border-emphasized)]"
                   }`}
                 >
-                  {isDone && <Check size={12} strokeWidth={2.5} />}
+                  {isDone && <Check size={13} strokeWidth={2.5} />}
                   {item.label}
                 </button>
               );
@@ -123,24 +123,24 @@ export default function ForwardPipelineDiagram() {
 
           <HStack gap={3} vAlign="center">
             <VStack gap={0} hAlign="end" className="hidden sm:flex">
-              <Text size="sm" weight="semibold" className="font-mono text-xs">
+              <Text size="base" weight="semibold" className="font-mono !text-[12px]">
                 MODEL BASELINE
               </Text>
-              <Text size="sm" color="secondary" className="text-xs">
+              <Text size="base" color="secondary" className="!text-[12px]">
                 Qwen2.5-0.5B · FP16 CUDA
               </Text>
             </VStack>
             <span
               aria-hidden="true"
-              className="grid h-8 w-8 place-items-center rounded-[8px] border border-[#F03603]/30 bg-[#FFF5F2] text-[#F03603]"
+              className="grid h-9 w-9 place-items-center rounded-[9px] border border-[#F03603]/30 bg-[#FFF5F2] text-[#F03603]"
             >
-              <Cpu size={15} />
+              <Cpu size={16} />
             </span>
           </HStack>
         </HStack>
 
         <article className="flex items-center gap-3 pt-1">
-          <Text size="sm" color="secondary" className="font-mono text-xs shrink-0">
+          <Text size="base" color="secondary" className="shrink-0 font-mono !text-[12px]">
             FORWARD PASS
           </Text>
           <article className="h-1.5 flex-1 overflow-hidden rounded-full bg-[color:var(--color-track)]">
@@ -150,34 +150,34 @@ export default function ForwardPipelineDiagram() {
               transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
             />
           </article>
-          <Text size="sm" weight="semibold" className="font-mono text-xs">
+          <Text size="base" weight="semibold" className="font-mono !text-[12px]">
             {progressPct}%
           </Text>
         </article>
       </article>
 
       <article className="p-5 md:p-7">
-        <article className="grid grid-cols-1 items-center gap-4 lg:grid-cols-[200px_28px_1fr_28px_132px_28px_210px] lg:gap-0">
-          <article className="rounded-[12px] border border-[color:var(--color-border)] bg-[#FAFAFA] p-3.5">
-            <VStack gap={2}>
-              <Text size="sm" color="secondary" className="font-mono text-xs">
+        <article className="grid grid-cols-1 items-center gap-4 lg:grid-cols-[216px_36px_1fr_36px_138px_32px_224px] lg:gap-0">
+          <article className="rounded-[12px] border border-[color:var(--color-border)] bg-[#FAFAFA] p-4">
+            <VStack gap={3}>
+              <Text size="base" color="secondary" className="font-mono !text-[11px] tracking-wide">
                 INPUT QUEUE
               </Text>
               <VStack gap={2}>
                 {INPUT_NODES.map((node) => (
                   <article
                     key={node.label}
-                    className={`flex items-center justify-between gap-2 rounded-[8px] border px-3 py-2 text-xs font-mono ${
+                    className={`flex items-center justify-between gap-2 rounded-[8px] border px-3 py-2.5 font-mono text-[12px] ${
                       node.done
                         ? "border-[#16A34A]/30 bg-[#16A34A]/8 text-[#15803D]"
-                        : "border-[#F03603]/30 bg-white text-[#111111]"
+                        : "border-[#F03603]/35 bg-white text-[#111111]"
                     }`}
                   >
                     <span className="truncate">{node.label}</span>
                     {node.done ? (
-                      <Check size={12} className="shrink-0 text-[#16A34A]" />
+                      <Check size={13} className="shrink-0 text-[#16A34A]" />
                     ) : (
-                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#F03603]" />
+                      <span className="h-2 w-2 shrink-0 rounded-full bg-[#F03603]" />
                     )}
                   </article>
                 ))}
@@ -186,23 +186,38 @@ export default function ForwardPipelineDiagram() {
           </article>
 
           <svg
-            viewBox="0 0 28 160"
-            className="hidden h-40 w-7 lg:block"
+            viewBox="0 0 36 260"
+            className="hidden h-[260px] w-9 lg:block"
             fill="none"
             aria-hidden="true"
           >
-            <path d="M0 40 C14 40, 14 28, 28 28" stroke={phase >= 0 ? "#F03603" : "#D4D4D4"} strokeWidth="1.5" strokeOpacity="0.65" />
-            <path d="M0 80 L28 80" stroke={phase >= 1 ? "#F03603" : "#D4D4D4"} strokeWidth="1.5" strokeOpacity="0.85" />
-            <path d="M0 120 C14 120, 14 132, 28 132" stroke={phase >= 1 ? "#F03603" : "#D4D4D4"} strokeWidth="1.5" strokeOpacity="0.65" />
+            <path
+              d="M0 105 C18 105, 18 46, 36 46"
+              stroke={phase >= 0 ? "#F03603" : "#D4D4D4"}
+              strokeWidth="1.6"
+              strokeOpacity="0.65"
+            />
+            <path
+              d="M0 130 L36 130"
+              stroke={phase >= 1 ? "#F03603" : "#D4D4D4"}
+              strokeWidth="1.6"
+              strokeOpacity="0.85"
+            />
+            <path
+              d="M0 155 C18 155, 18 214, 36 214"
+              stroke={phase >= 1 ? "#F03603" : "#D4D4D4"}
+              strokeWidth="1.6"
+              strokeOpacity="0.65"
+            />
           </svg>
 
-          <article className="rounded-[12px] border border-[color:var(--color-border)] bg-[#FAFAFA] p-3.5">
-            <VStack gap={2}>
+          <article className="rounded-[12px] border border-[color:var(--color-border)] bg-[#FAFAFA] p-4">
+            <VStack gap={3}>
               <HStack justify="between" vAlign="center">
-                <Text size="sm" color="secondary" className="font-mono text-xs">
+                <Text size="base" color="secondary" className="font-mono !text-[11px] tracking-wide">
                   24× DECODER BLOCKS
                 </Text>
-                <Text size="sm" color="accent" className="font-mono text-xs">
+                <Text size="base" color="accent" weight="semibold" className="font-mono !text-[12px]">
                   {phase === 0 ? "34%" : phase === 1 ? "72%" : "100%"}
                 </Text>
               </HStack>
@@ -215,9 +230,9 @@ export default function ForwardPipelineDiagram() {
                   return (
                     <article
                       key={worker.id}
-                      className={`rounded-[10px] border bg-white px-3.5 py-3 transition-colors ${
+                      className={`rounded-[10px] border bg-white px-4 py-3.5 transition-colors ${
                         isActiveRow
-                          ? "border-[#F03603]/55 shadow-[0_6px_18px_-10px_rgba(240,54,3,0.28)]"
+                          ? "border-[#F03603]/55 shadow-[0_8px_20px_-12px_rgba(240,54,3,0.3)]"
                           : "border-[color:var(--color-border)]"
                       }`}
                     >
@@ -225,7 +240,7 @@ export default function ForwardPipelineDiagram() {
                         <HStack justify="between" vAlign="center" className="gap-2">
                           <HStack gap={2} vAlign="center">
                             <span
-                              className={`grid h-5 w-5 place-items-center rounded-full border ${
+                              className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border ${
                                 rowDone
                                   ? "border-[#16A34A] bg-[#16A34A]/10 text-[#16A34A]"
                                   : isActiveRow
@@ -239,25 +254,31 @@ export default function ForwardPipelineDiagram() {
                                 <span className="h-1.5 w-1.5 rounded-full bg-current" />
                               )}
                             </span>
-                            <Text size="sm" weight="semibold">
+                            <Text size="base" weight="semibold" className="!text-[14px]">
                               {worker.title}
                             </Text>
                           </HStack>
-                          <Text size="sm" color="secondary" className="hidden font-mono text-xs sm:inline">
+                          <Text
+                            size="base"
+                            color="secondary"
+                            className="hidden font-mono !text-[12px] sm:inline"
+                          >
                             {worker.file}
                           </Text>
                         </HStack>
 
-                        <HStack gap={2} className="flex-wrap">
+                        <HStack gap={1.5} className="flex-wrap">
                           {worker.tags.map((tag) => (
-                            <Text
+                            <span
                               key={tag}
-                              size="sm"
-                              color={isActiveRow ? "accent" : "secondary"}
-                              className="font-mono text-xs"
+                              className={`rounded-[5px] border px-2 py-0.5 font-mono text-[11px] ${
+                                isActiveRow
+                                  ? "border-[#F03603]/25 bg-[#FFF5F2] text-[#D12C00]"
+                                  : "border-[color:var(--color-border)] bg-[#FAFAFA] text-[#525252]"
+                              }`}
                             >
                               {tag}
-                            </Text>
+                            </span>
                           ))}
                         </HStack>
 
@@ -279,20 +300,33 @@ export default function ForwardPipelineDiagram() {
           </article>
 
           <svg
-            viewBox="0 0 28 160"
-            className="hidden h-40 w-7 lg:block"
+            viewBox="0 0 36 260"
+            className="hidden h-[260px] w-9 lg:block"
             fill="none"
             aria-hidden="true"
           >
-            <path d="M0 28 C14 28, 14 74, 28 80" stroke={phase >= 1 ? "#F03603" : "#D4D4D4"} strokeWidth="1.5" strokeOpacity="0.65" />
-            <path d="M0 80 L28 80" stroke={phase >= 1 ? "#F03603" : "#D4D4D4"} strokeWidth="1.5" strokeOpacity="0.85" />
-            <path d="M0 132 C14 132, 14 86, 28 80" stroke={phase >= 2 ? "#F03603" : "#D4D4D4"} strokeWidth="1.5" strokeOpacity="0.65" />
+            <path
+              d="M0 46 C18 46, 18 124, 36 130"
+              stroke={phase >= 1 ? "#F03603" : "#D4D4D4"}
+              strokeWidth="1.6"
+              strokeOpacity="0.65"
+            />
+            <path
+              d="M0 130 L36 130"
+              stroke={phase >= 1 ? "#F03603" : "#D4D4D4"}
+              strokeWidth="1.6"
+              strokeOpacity="0.85"
+            />
+            <path
+              d="M0 214 C18 214, 18 136, 36 130"
+              stroke={phase >= 2 ? "#F03603" : "#D4D4D4"}
+              strokeWidth="1.6"
+              strokeOpacity="0.65"
+            />
           </svg>
 
-          <article className="flex flex-col items-center justify-center gap-3 py-2">
-            <Code color="secondary" className="text-xs">
-              12 KB / tok
-            </Code>
+          <article className="flex flex-col items-center justify-center gap-3.5 py-2">
+            <Code color="secondary">12 KB / tok</Code>
             <motion.article
               animate={
                 phase === 2 && !prefersReduced
@@ -307,23 +341,23 @@ export default function ForwardPipelineDiagram() {
               <Layers3 size={20} className="-rotate-45 text-[#F03603]" />
             </motion.article>
             <VStack gap={0} hAlign="center" className="text-center">
-              <Text size="sm" weight="semibold">
+              <Text size="base" weight="semibold" className="!text-[13px]">
                 KV cache gate
               </Text>
-              <Text size="sm" color="secondary" className="text-xs">
+              <Text size="base" color="secondary" className="font-mono !text-[12px]">
                 (24, 2, S, 64)
               </Text>
             </VStack>
           </article>
 
           <svg
-            viewBox="0 0 28 60"
-            className="hidden h-14 w-7 lg:block"
+            viewBox="0 0 32 60"
+            className="hidden h-14 w-8 lg:block"
             fill="none"
             aria-hidden="true"
           >
             <path
-              d="M0 30 L24 30 M19 25 L25 30 L19 35"
+              d="M0 30 L27 30 M22 25 L28 30 L22 35"
               stroke={phase === 2 ? "#F03603" : "#A3A3A3"}
               strokeWidth="1.6"
               strokeLinecap="round"
@@ -332,7 +366,7 @@ export default function ForwardPipelineDiagram() {
           </svg>
 
           <article
-            className={`rounded-[12px] border p-4 transition-colors ${
+            className={`rounded-[12px] border p-5 transition-colors ${
               phase === 2
                 ? "border-[#F03603] bg-[#FFF8F6]"
                 : "border-[color:var(--color-border-emphasized)] bg-[#FAFAFA]"
@@ -340,7 +374,7 @@ export default function ForwardPipelineDiagram() {
           >
             <VStack gap={3}>
               <HStack justify="between" vAlign="center">
-                <Text size="sm" weight="semibold">
+                <Text size="base" weight="semibold" className="!text-[15px]">
                   Streamed Output
                 </Text>
                 <span
@@ -351,11 +385,11 @@ export default function ForwardPipelineDiagram() {
                 />
               </HStack>
 
-              <Text size="sm" color="accent" className="font-mono text-xs">
+              <Text size="base" color="accent" weight="medium" className="font-mono !text-[12px]">
                 151,936 logits · 27.9 tok/s
               </Text>
 
-              <article className="flex h-16 items-end gap-1.5 pt-2">
+              <article className="flex h-20 items-end gap-1.5 pt-2">
                 {OUTPUT_BARS.map((height, idx) => {
                   const activeCount = phase === 0 ? 3 : phase === 1 ? 6 : 10;
                   const lit = idx < activeCount;
@@ -372,7 +406,7 @@ export default function ForwardPipelineDiagram() {
                 })}
               </article>
 
-              <Text size="sm" color="secondary" className="font-mono text-xs">
+              <Text size="base" color="secondary" className="font-mono !text-[12px]">
                 {phase === 2 ? "TTFT 38.9 ms · greedy 100%" : "Streaming decode step"}
               </Text>
             </VStack>
@@ -383,10 +417,10 @@ export default function ForwardPipelineDiagram() {
       <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[color:var(--color-border)] bg-[#FAFAFA] px-5 py-3.5 md:px-7">
         <HStack gap={2} vAlign="center" className="flex-wrap">
           <Sparkles size={14} className="text-[#F03603]" />
-          <Text size="sm" weight="semibold" color="accent" className="font-mono">
+          <Text size="base" weight="semibold" color="accent" className="font-mono !text-[13px]">
             {activeNote.title}
           </Text>
-          <Text size="sm" color="secondary">
+          <Text size="base" color="secondary" className="!text-[13px]">
             · {activeNote.detail}
           </Text>
         </HStack>
