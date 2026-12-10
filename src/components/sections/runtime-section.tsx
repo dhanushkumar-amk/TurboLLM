@@ -14,7 +14,7 @@ import {
   CraftedCard,
   ParallaxLayer,
   ScrollReveal,
-} from "@/components/motion-primitives";
+} from "@/components/motion/motion-primitives";
 
 export default function RuntimeSection() {
   const prefersReduced = useReducedMotion();

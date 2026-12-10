@@ -12,8 +12,8 @@ import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/Segme
 import { Slider } from "@astryxdesign/core/Slider";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
-import ForwardPipelineDiagram from "@/components/forward-pipeline-diagram";
-import { CraftedCard, ScrollReveal } from "@/components/motion-primitives";
+import ForwardPipelineDiagram from "@/components/sections/forward-pipeline-diagram";
+import { CraftedCard, ScrollReveal } from "@/components/motion/motion-primitives";
 
 const CONTEXT_STOPS = [512, 1024, 2048, 4096, 8192, 16384, 32768] as const;
 

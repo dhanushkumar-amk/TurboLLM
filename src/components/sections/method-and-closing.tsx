@@ -9,8 +9,8 @@ import { Link } from "@astryxdesign/core/Link";
 import { List, ListItem } from "@astryxdesign/core/List";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
-import { CraftedCard, ParallaxLayer, ScrollReveal } from "@/components/motion-primitives";
-import { TurboLogo } from "@/components/turbo-logo";
+import { CraftedCard, ParallaxLayer, ScrollReveal } from "@/components/motion/motion-primitives";
+import { TurboLogo } from "@/components/brand/turbo-logo";
 
 const VERIFIERS = [
   {

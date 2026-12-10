@@ -67,7 +67,14 @@ TurboLLM/
 ├── scripts/                  # Layer verifiers, smoke_server.py, profilers, benchmarks
 ├── tests/                    # Unit & API tests (test_core.py, test_scheduler.py, test_server.py)
 ├── benchmarks/               # Workload definitions and recorded JSON/CSV/chart outputs
-└── src/                      # Next.js 16 + Astryx landing page & visualizers
+└── src/
+    ├── app/                  # App Router pages, layout, globals.css
+    ├── components/
+    │   ├── brand/            # site-header.tsx, turbo-logo.tsx
+    │   ├── motion/           # ScrollProgressRail, ParallaxLayer, CraftedCard, CountUpMetric
+    │   └── sections/         # Hero, trace, runtime, pipeline diagram, memory lab, benchmarks
+    ├── lib/                  # Shared benchmark types & utilities
+    └── themes/turbollm/      # Compiled Astryx light/dark theme tokens & overrides
 ```
 
 </details>

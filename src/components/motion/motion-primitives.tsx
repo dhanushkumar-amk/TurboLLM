@@ -11,13 +11,7 @@ import {
   useSpring,
   useTransform,
 } from "motion/react";
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { Card } from "@astryxdesign/core/Card";
-
-if (typeof window !== "undefined") {
-  gsap.registerPlugin(ScrollTrigger);
-}
 
 const EASE_OUT_EXPO: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
@@ -244,53 +238,5 @@ export function CountUpMetric({
       {prefersReduced ? formattedTarget : isInView ? display : "0"}
       {suffix}
     </strong>
-  );
-}
-
-export function GsapParallaxBand({
-  children,
-  className = "",
-  shiftX = -40,
-}: {
-  children: ReactNode;
-  className?: string;
-  shiftX?: number;
-}) {
-  const containerRef = useRef<HTMLElement>(null);
-  const trackRef = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    const container = containerRef.current;
-    const track = trackRef.current;
-    if (!container || !track) return;
-
-    const mm = gsap.matchMedia();
-    mm.add("(prefers-reduced-motion: no-preference)", () => {
-      const ctx = gsap.context(() => {
-        gsap.fromTo(
-          track,
-          { x: -shiftX },
-          {
-            x: shiftX,
-            ease: "none",
-            scrollTrigger: {
-              trigger: container,
-              start: "top bottom",
-              end: "bottom top",
-              scrub: 0.65,
-            },
-          },
-        );
-      }, container);
-      return () => ctx.revert();
-    });
-
-    return () => mm.revert();
-  }, [shiftX]);
-
-  return (
-    <section ref={containerRef} className={`overflow-x-clip ${className}`}>
-      <article ref={trackRef}>{children}</article>
-    </section>
   );
 }

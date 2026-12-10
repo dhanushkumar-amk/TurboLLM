@@ -7,7 +7,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Link } from "@astryxdesign/core/Link";
 import { VStack } from "@astryxdesign/core/VStack";
-import { TurboLogo } from "@/components/turbo-logo";
+import { TurboLogo } from "@/components/brand/turbo-logo";
 
 const NAV_ITEMS = [
   { href: "#runtime", label: "Engine" },

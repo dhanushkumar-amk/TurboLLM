@@ -2,7 +2,7 @@
 
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
-import { CountUpMetric, ScrollReveal } from "@/components/motion-primitives";
+import { CountUpMetric, ScrollReveal } from "@/components/motion/motion-primitives";
 
 const FACTS = [
   { value: 24, suffix: "", label: "Decoder layers" },

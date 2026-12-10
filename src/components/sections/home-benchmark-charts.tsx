@@ -17,7 +17,7 @@ import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/Segme
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import type { BenchmarkRun as Run, BenchmarkSummary } from "@/lib/benchmark-types";
-import { CraftedCard } from "@/components/motion-primitives";
+import { CraftedCard } from "@/components/motion/motion-primitives";
 
 const CHART_COLORS = {
   p50: "#f03603",

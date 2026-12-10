@@ -1,13 +1,13 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import BenchmarkSection from "@/components/benchmark-section";
-import HeroSection from "@/components/hero-section";
-import MethodAndClosing from "@/components/method-and-closing";
-import { ScrollProgressRail } from "@/components/motion-primitives";
-import PipelineAndLab from "@/components/pipeline-and-lab";
-import ProofBand from "@/components/proof-band";
-import RuntimeSection from "@/components/runtime-section";
-import SiteHeader from "@/components/site-header";
+import SiteHeader from "@/components/brand/site-header";
+import { ScrollProgressRail } from "@/components/motion/motion-primitives";
+import BenchmarkSection from "@/components/sections/benchmark-section";
+import HeroSection from "@/components/sections/hero-section";
+import MethodAndClosing from "@/components/sections/method-and-closing";
+import PipelineAndLab from "@/components/sections/pipeline-and-lab";
+import ProofBand from "@/components/sections/proof-band";
+import RuntimeSection from "@/components/sections/runtime-section";
 import type { BenchmarkReport } from "@/lib/benchmark-types";
 
 export const instant = false;

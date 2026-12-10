@@ -7,8 +7,8 @@ import { HStack } from "@astryxdesign/core/HStack";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
-import InferenceTrace from "@/components/inference-trace";
-import { ParallaxLayer } from "@/components/motion-primitives";
+import InferenceTrace from "@/components/sections/inference-trace";
+import { ParallaxLayer } from "@/components/motion/motion-primitives";
 
 const EASE_OUT_EXPO: [number, number, number, number] = [0.22, 1, 0.36, 1];
 

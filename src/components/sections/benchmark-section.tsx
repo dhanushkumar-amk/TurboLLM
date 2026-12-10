@@ -6,8 +6,8 @@ import { HStack } from "@astryxdesign/core/HStack";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
-import HomeBenchmarkCharts from "@/components/home-benchmark-charts";
-import { CountUpMetric, CraftedCard, ParallaxLayer, ScrollReveal } from "@/components/motion-primitives";
+import HomeBenchmarkCharts from "@/components/sections/home-benchmark-charts";
+import { CountUpMetric, CraftedCard, ParallaxLayer, ScrollReveal } from "@/components/motion/motion-primitives";
 import type { BenchmarkReport, BenchmarkRun } from "@/lib/benchmark-types";
 
 export default function BenchmarkSection({
