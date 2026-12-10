@@ -1,0 +1,22 @@
+# Python / ML environment and backend engine (not needed for Next.js frontend)
+.venv
+__pycache__
+*.pyc
+*.pyo
+turbo_llm
+scripts
+tests
+requirements-ml.txt
+
+# Local artifacts & screenshots
+.hallmark
+benchmarks/results/turbo-only-charts
+benchmarks/results/turbo-only.csv
+benchmarks/results/turbo-only.json
+benchmarks/results/historical-smoke-baseline.json
+benchmarks/local-baseline.md
+benchmarks/reference-run.md
+benchmarks/workloads.json
+
+# Keep benchmarks/results/latest.json (required by src/app/page.tsx)
+!benchmarks/results/latest.json
