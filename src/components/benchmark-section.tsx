@@ -49,7 +49,7 @@ export default function BenchmarkSection({
                 <VStack gap={2} className="lg:col-span-7">
                   <HStack gap={2} vAlign="center">
                     <Text type="label" color="accent" className="font-mono tracking-wider">
-                      04 / MEASURED LOCAL RUN
+                      04 / BENCHMARKS
                     </Text>
                     {gpuName && <Badge label={gpuName} variant="neutral" />}
                   </HStack>
@@ -58,12 +58,11 @@ export default function BenchmarkSection({
                     level={2}
                     className="!text-[clamp(2rem,4vw,3.1rem)] !leading-[1.08] !tracking-[-0.035em]"
                   >
-                    Measured on a real machine.
+                    Measured locally.
                   </Heading>
                 </VStack>
-                <Text color="secondary" className="leading-relaxed lg:col-span-5">
-                  Local endpoint measurements from <Code>benchmarks/results/latest.json</Code>.
-                  Inspect latency tails and throughput without invented baseline comparisons.
+                <Text color="secondary" className="leading-relaxed lg:col-span-5 lg:text-right">
+                  Real endpoint metrics from <Code>latest.json</Code>.
                 </Text>
               </article>
             </ScrollReveal>
@@ -162,10 +161,9 @@ export default function BenchmarkSection({
                 <HomeBenchmarkCharts runs={runs} />
               </ScrollReveal>
 
-              <Text size="xsm" color="secondary" className="max-w-[78ch] leading-relaxed">
-                Preliminary local run: three measured requests per workload and concurrency level;
-                TPOT is estimated from streamed duration. Host GPU utilization, memory bandwidth,
-                and KV hit-rate counters were not collected in this endpoint pass.
+              <Text size="xsm" color="secondary">
+                Preliminary local run · 3 requests per workload · TPOT estimated from streamed
+                output.
               </Text>
             </>
           ) : (

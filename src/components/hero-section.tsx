@@ -1,10 +1,8 @@
 "use client";
 
 import { motion, useReducedMotion } from "motion/react";
-import { ArrowRight, Cpu, Layers3, Terminal } from "lucide-react";
-import { Badge } from "@astryxdesign/core/Badge";
+import { ArrowRight } from "lucide-react";
 import { Button } from "@astryxdesign/core/Button";
-import { Code } from "@astryxdesign/core/Code";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Text } from "@astryxdesign/core/Text";
@@ -21,127 +19,99 @@ export default function HeroSection() {
     <section
       id="top"
       aria-labelledby="hero-title"
-      className="relative overflow-hidden border-b border-[color:var(--color-border)] py-16 md:py-24"
+      className="relative overflow-hidden border-b border-[color:var(--color-border)] py-14 md:py-20 lg:py-24"
     >
       <ParallaxLayer
-        offsetY={56}
+        offsetY={44}
         className="turbo-grid-backdrop pointer-events-none absolute inset-0"
       >
         <span className="sr-only">Architectural coordinate background</span>
       </ParallaxLayer>
 
-      <ParallaxLayer
-        offsetY={-28}
-        className="turbo-dot-matrix pointer-events-none absolute inset-x-0 top-12 h-[420px]"
-      >
-        <span className="sr-only">Precision matrix overlay</span>
-      </ParallaxLayer>
-
       <section className="relative z-10 mx-auto max-w-[1200px] px-6 md:px-8">
-        <VStack gap={8}>
-          <article className="grid grid-cols-1 items-end gap-8 lg:grid-cols-12 lg:gap-12">
-            <ParallaxLayer offsetY={16} className="lg:col-span-7">
-              <VStack gap={5}>
-                <motion.article
-                  initial={prefersReduced ? false : { opacity: 0, y: 14 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.5, ease: EASE_OUT_EXPO }}
-                >
-                  <HStack gap={2} vAlign="center" className="flex-wrap">
-                    <Badge label="Qwen2.5-0.5B-Instruct" variant="teal" />
-                    <Code color="secondary">rev 7ae5576</Code>
-                    <Text size="xsm" color="secondary" className="font-mono">
-                      PyTorch · CUDA FP16
-                    </Text>
-                  </HStack>
-                </motion.article>
-
-                <motion.article
-                  initial={prefersReduced ? false : { opacity: 0, y: 22 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.62, delay: 0.08, ease: EASE_OUT_EXPO }}
-                >
-                  <Heading
-                    id="hero-title"
-                    level={1}
-                    className="!text-[clamp(2.85rem,6.5vw,5.35rem)] !leading-[0.98] !tracking-[-0.045em]"
-                  >
-                    Understand every
-                    <br />
-                    <span className="text-[color:var(--color-accent)]">token of it.</span>
-                  </Heading>
-                </motion.article>
-              </VStack>
-            </ParallaxLayer>
-
-            <ParallaxLayer offsetY={-12} className="lg:col-span-5">
+        <article className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
+          <ParallaxLayer offsetY={14} className="lg:col-span-5">
+            <VStack gap={6}>
               <motion.article
-                initial={prefersReduced ? false : { opacity: 0, y: 20 }}
+                initial={prefersReduced ? false : { opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6, delay: 0.16, ease: EASE_OUT_EXPO }}
+                transition={{ duration: 0.45, ease: EASE_OUT_EXPO }}
               >
-                <VStack gap={5}>
-                  <Text size="lg" color="secondary" className="leading-relaxed">
-                    An open PyTorch inference engine built from scratch. Follow every tensor, own
-                    the KV-cache budget, and measure real local serving from prompt to stream.
+                <HStack gap={2} vAlign="center">
+                  <span
+                    aria-hidden="true"
+                    className="h-2 w-2 rounded-full bg-[color:var(--color-accent)]"
+                  />
+                  <Text size="xsm" color="secondary" className="font-mono">
+                    Qwen2.5-0.5B · FP16 · rev 7ae5576
                   </Text>
-
-                  <HStack gap={3} vAlign="center" className="flex-wrap">
-                    <Button
-                      label="Get the code"
-                      variant="primary"
-                      size="lg"
-                      href="https://github.com/dhanushkumar-amk/TurboLLM"
-                      target="_blank"
-                      rel="noreferrer"
-                      endContent={<ArrowRight size={17} />}
-                    />
-                    <Button
-                      label="Explore the engine"
-                      variant="secondary"
-                      size="lg"
-                      href="#runtime"
-                    />
-                  </HStack>
-
-                  <HStack
-                    gap={4}
-                    className="border-t border-[color:var(--color-border)] pt-4 flex-wrap"
-                  >
-                    <HStack gap={1.5} vAlign="center">
-                      <Layers3 size={14} className="text-[color:var(--color-icon-accent)]" />
-                      <Text size="xsm" color="secondary" className="font-mono">
-                        24 layers · 14Q / 2KV
-                      </Text>
-                    </HStack>
-                    <HStack gap={1.5} vAlign="center">
-                      <Cpu size={14} className="text-[color:var(--color-icon-accent)]" />
-                      <Text size="xsm" color="secondary" className="font-mono">
-                        RTX 3050 · 8 GB VRAM
-                      </Text>
-                    </HStack>
-                    <HStack gap={1.5} vAlign="center">
-                      <Terminal size={14} className="text-[color:var(--color-icon-accent)]" />
-                      <Text size="xsm" color="secondary" className="font-mono">
-                        FastAPI + SSE
-                      </Text>
-                    </HStack>
-                  </HStack>
-                </VStack>
+                </HStack>
               </motion.article>
-            </ParallaxLayer>
-          </article>
 
-          <ParallaxLayer offsetY={-22}>
+              <motion.article
+                initial={prefersReduced ? false : { opacity: 0, y: 18 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.58, delay: 0.06, ease: EASE_OUT_EXPO }}
+              >
+                <Heading
+                  id="hero-title"
+                  level={1}
+                  className="!text-[clamp(2.75rem,4.5vw,4.25rem)] !leading-[1.02] !tracking-[-0.045em]"
+                >
+                  Understand
+                  <br />
+                  every <span className="text-[color:var(--color-accent)]">token.</span>
+                </Heading>
+              </motion.article>
+
+              <motion.article
+                initial={prefersReduced ? false : { opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.56, delay: 0.12, ease: EASE_OUT_EXPO }}
+              >
+                <Text size="lg" color="secondary" className="max-w-[36ch] leading-relaxed">
+                  Open PyTorch inference. Follow every tensor, own the KV cache, and measure real
+                  local serving.
+                </Text>
+              </motion.article>
+
+              <motion.article
+                initial={prefersReduced ? false : { opacity: 0, y: 14 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.54, delay: 0.18, ease: EASE_OUT_EXPO }}
+              >
+                <HStack gap={3} vAlign="center" className="flex-wrap">
+                  <Button
+                    label="Get the code"
+                    variant="primary"
+                    size="lg"
+                    href="https://github.com/dhanushkumar-amk/TurboLLM"
+                    target="_blank"
+                    rel="noreferrer"
+                    endContent={<ArrowRight size={17} />}
+                  />
+                  <Button
+                    label="Explore engine"
+                    variant="secondary"
+                    size="lg"
+                    href="#runtime"
+                  />
+                </HStack>
+              </motion.article>
+            </VStack>
+          </ParallaxLayer>
+
+          <ParallaxLayer offsetY={-18} className="lg:col-span-7">
             <motion.article
-              initial={prefersReduced ? false : { opacity: 0, y: 28, scale: 0.985 }}
+              initial={prefersReduced ? false : { opacity: 0, y: 24, scale: 0.985 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              transition={{ duration: 0.7, delay: 0.22, ease: EASE_OUT_EXPO }}
+              transition={{ duration: 0.65, delay: 0.14, ease: EASE_OUT_EXPO }}
+              className="rounded-[16px] border border-[color:var(--color-border-emphasized)] bg-[color:var(--color-background-surface)] p-2 shadow-[0_20px_50px_-24px_var(--color-shadow)]"
             >
               <InferenceTrace />
             </motion.article>
           </ParallaxLayer>
-        </VStack>
+        </article>
       </section>
     </section>
   );

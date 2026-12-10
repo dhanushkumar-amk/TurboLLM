@@ -20,10 +20,10 @@ import type { BenchmarkRun as Run, BenchmarkSummary } from "@/lib/benchmark-type
 import { CraftedCard } from "@/components/motion-primitives";
 
 const CHART_COLORS = {
-  p50: "#9cf0cf",
-  p95: "#8ce0ec",
-  p99: "#b3b0fe",
-  main: "#9cf0cf",
+  p50: "#f03603",
+  p95: "#d97706",
+  p99: "#5c5450",
+  main: "#f03603",
 };
 
 const shortLabel = (run: Run) =>
@@ -126,19 +126,19 @@ function LatencyChart({
 
         <HStack gap={4} vAlign="center">
           <HStack gap={1.5} vAlign="center">
-            <span className="h-[3px] w-3 rounded-full bg-[#9cf0cf]" />
+            <span className="h-[3px] w-3 rounded-full bg-[#f03603]" />
             <Text size="xsm" color="secondary" className="font-mono">
               p50
             </Text>
           </HStack>
           <HStack gap={1.5} vAlign="center">
-            <span className="h-[3px] w-3 rounded-full bg-[#8ce0ec]" />
+            <span className="h-[3px] w-3 rounded-full bg-[#d97706]" />
             <Text size="xsm" color="secondary" className="font-mono">
               p95
             </Text>
           </HStack>
           <HStack gap={1.5} vAlign="center">
-            <span className="h-[3px] w-3 rounded-full bg-[#b3b0fe]" />
+            <span className="h-[3px] w-3 rounded-full bg-[#5c5450]" />
             <Text size="xsm" color="secondary" className="font-mono">
               p99
             </Text>

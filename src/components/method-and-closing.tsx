@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, ArrowUpRight, CheckCircle2, Zap } from "lucide-react";
+import { ArrowUp, ArrowUpRight, CheckCircle2 } from "lucide-react";
 import { Button } from "@astryxdesign/core/Button";
 import { CodeBlock } from "@astryxdesign/core/CodeBlock";
 import { HStack } from "@astryxdesign/core/HStack";
@@ -10,31 +10,32 @@ import { List, ListItem } from "@astryxdesign/core/List";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { CraftedCard, ParallaxLayer, ScrollReveal } from "@/components/motion-primitives";
+import { TurboLogo } from "@/components/turbo-logo";
 
 const VERIFIERS = [
   {
     script: "scripts/verify_rms_norm.py",
-    desc: "Checks FP32-accumulated RMSNorm output against Qwen2RMSNorm on CUDA.",
+    desc: "RMSNorm FP32 parity against Qwen",
   },
   {
     script: "scripts/verify_rope.py",
-    desc: "Validates rotary query (14 heads) and key (2 heads) shapes and frequencies.",
+    desc: "Rotary 14Q / 2KV head shapes",
   },
   {
     script: "scripts/verify_attention.py",
-    desc: "Compares causal grouped-query attention against Hugging Face eager output.",
+    desc: "Causal GQA output match",
   },
   {
     script: "scripts/verify_model.py",
-    desc: "Verifies full-model forward logits across all 24 decoder layers.",
+    desc: "24-layer full logit parity",
   },
   {
     script: "scripts/verify_cache.py",
-    desc: "Tests contiguous decode cache parity and paged block table allocation.",
+    desc: "Contiguous & paged KV allocator",
   },
   {
     script: "scripts/smoke_server.py",
-    desc: "Exercises /health, /v1/chat/completions, and SSE streaming end-to-end.",
+    desc: "Live /health and SSE streaming",
   },
 ] as const;
 
@@ -57,18 +58,17 @@ export default function MethodAndClosing() {
               <ScrollReveal>
                 <VStack gap={4}>
                   <Text type="label" color="accent" className="font-mono tracking-wider">
-                    05 / METHOD &amp; VERIFICATION
+                    05 / METHOD
                   </Text>
                   <Heading
                     id="method-title"
                     level={2}
                     className="!text-[clamp(2rem,3.8vw,2.9rem)] !leading-[1.08] !tracking-[-0.035em]"
                   >
-                    Read the numbers. See the limits.
+                    Verified step by step.
                   </Heading>
                   <Text color="secondary" className="leading-relaxed">
-                    Model revision, workload shapes, hardware environment, and measurement caveats
-                    are recorded alongside every benchmark artifact. Correctness comes before speed.
+                    Every layer is checked against Hugging Face before benchmarking.
                   </Text>
                   <HStack gap={3} className="pt-2">
                     <Button
@@ -133,11 +133,10 @@ export default function MethodAndClosing() {
                       level={2}
                       className="!text-[clamp(2rem,3.6vw,2.75rem)] !leading-[1.08] !tracking-[-0.035em]"
                     >
-                      Run it. Break it down. Make it faster.
+                      Run it locally.
                     </Heading>
-                    <Text color="secondary" className="max-w-[44ch] leading-relaxed">
-                      Follow the model, cache allocator, continuous scheduler, and FastAPI server in
-                      one compact PyTorch repository.
+                    <Text color="secondary" className="max-w-[38ch]">
+                      Model, KV cache, scheduler, and FastAPI server in one small repo.
                     </Text>
                     <HStack gap={3} className="pt-2 flex-wrap">
                       <Button
@@ -172,13 +171,7 @@ export default function MethodAndClosing() {
       <footer className="border-t border-[color:var(--color-border)] bg-[color:var(--color-background-surface)] py-8">
         <section className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-4 px-6 md:px-8">
           <HStack gap={2} vAlign="center">
-            <span
-              className="grid h-7 w-7 place-items-center rounded-[var(--radius-element)] border border-[color:var(--color-accent)] text-[color:var(--color-accent)]"
-              aria-hidden="true"
-            >
-              <Zap size={13} strokeWidth={2.4} />
-            </span>
-            <Text weight="semibold">TurboLLM</Text>
+            <TurboLogo size="sm" />
             <Text size="xsm" color="secondary" className="hidden sm:inline">
               · Built to understand LLM inference.
             </Text>

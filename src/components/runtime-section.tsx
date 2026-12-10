@@ -12,23 +12,9 @@ import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import {
   CraftedCard,
-  GsapParallaxBand,
   ParallaxLayer,
   ScrollReveal,
 } from "@/components/motion-primitives";
-
-const MODULES = [
-  "rms_norm.py",
-  "rope.py",
-  "attention.py",
-  "mlp.py",
-  "decoder.py",
-  "model.py",
-  "cache.py",
-  "sampling.py",
-  "scheduler.py",
-  "server.py",
-] as const;
 
 export default function RuntimeSection() {
   const prefersReduced = useReducedMotion();
@@ -46,19 +32,18 @@ export default function RuntimeSection() {
               <article className="grid grid-cols-1 items-end gap-6 lg:grid-cols-12">
                 <VStack gap={2} className="lg:col-span-7">
                   <Text type="label" color="accent" className="font-mono tracking-wider">
-                    01 / RUNTIME ARCHITECTURE
+                    01 / RUNTIME
                   </Text>
                   <Heading
                     id="runtime-title"
                     level={2}
                     className="!text-[clamp(2rem,4vw,3.1rem)] !leading-[1.08] !tracking-[-0.035em]"
                   >
-                    The engine is the explanation.
+                    Built to inspect.
                   </Heading>
                 </VStack>
-                <Text color="secondary" className="leading-relaxed lg:col-span-5">
-                  Every layer, cache tensor, and scheduling step lives in readable PyTorch modules
-                  without hidden C++ wrappers. Inspect the math, verify parity, then measure.
+                <Text color="secondary" className="leading-relaxed lg:col-span-5 lg:text-right">
+                  Readable PyTorch modules. Zero hidden C++ kernels.
                 </Text>
               </article>
             </ScrollReveal>
@@ -76,7 +61,7 @@ export default function RuntimeSection() {
                           01
                         </Text>
                       </HStack>
-                      <Badge label="Parity checked" variant="teal" />
+                      <Badge label="Parity checked" variant="orange" />
                     </HStack>
 
                     <article className="rounded-[var(--radius-element)] border border-[color:var(--color-border)] bg-[color:var(--color-background-body)] p-4">
@@ -109,13 +94,12 @@ export default function RuntimeSection() {
                       </VStack>
                     </article>
 
-                    <VStack gap={2}>
+                    <VStack gap={1.5}>
                       <Heading level={3} className="!text-xl !tracking-tight">
                         Execute the model
                       </Heading>
-                      <Text color="secondary" className="leading-relaxed">
-                        Verify pinned Qwen2.5-0.5B logits against Hugging Face in FP32 and switch
-                        cleanly between eager reference attention and PyTorch SDPA.
+                      <Text color="secondary">
+                        Logit-verified Qwen layers with eager or SDPA attention.
                       </Text>
                     </VStack>
                   </VStack>
@@ -144,7 +128,7 @@ export default function RuntimeSection() {
                           02
                         </Text>
                       </HStack>
-                      <Badge label="Contiguous + Paged" variant="cyan" />
+                      <Badge label="Contiguous + Paged" variant="neutral" />
                     </HStack>
 
                     <article className="rounded-[var(--radius-element)] border border-[color:var(--color-border)] bg-[color:var(--color-background-body)] p-4">
@@ -171,7 +155,7 @@ export default function RuntimeSection() {
                                   kind === "weights"
                                     ? "border-[color:var(--color-border-emphasized)] bg-[color:var(--color-background-muted)]"
                                     : kind === "kv"
-                                      ? "border-[color:var(--color-border-teal)] bg-[color:var(--color-accent-muted)]"
+                                      ? "border-[color:var(--color-border-orange)] bg-[color:var(--color-accent-muted)]"
                                       : "border-[color:var(--color-border)] bg-transparent"
                                 }`}
                               />
@@ -184,13 +168,12 @@ export default function RuntimeSection() {
                       </VStack>
                     </article>
 
-                    <VStack gap={2}>
+                    <VStack gap={1.5}>
                       <Heading level={3} className="!text-xl !tracking-tight">
                         Own the memory
                       </Heading>
-                      <Text color="secondary" className="leading-relaxed">
-                        Prefill once, append rotated keys and values per decode step, and inspect
-                        how block tables map request tokens onto fixed VRAM pages.
+                      <Text color="secondary">
+                        Contiguous decode caches and paged VRAM block tables.
                       </Text>
                     </VStack>
                   </VStack>
@@ -254,13 +237,12 @@ export default function RuntimeSection() {
                       </VStack>
                     </article>
 
-                    <VStack gap={2}>
+                    <VStack gap={1.5}>
                       <Heading level={3} className="!text-xl !tracking-tight">
                         Serve real requests
                       </Heading>
-                      <Text color="secondary" className="leading-relaxed">
-                        Stream SSE chunks on OpenAI-compatible routes, pad uneven KV caches into
-                        shared decode batches, and admit new requests between token ticks.
+                      <Text color="secondary">
+                        SSE streaming and continuous decode batching over FastAPI.
                       </Text>
                     </VStack>
                   </VStack>
@@ -280,21 +262,6 @@ export default function RuntimeSection() {
           </Grid>
         </VStack>
       </section>
-
-      <GsapParallaxBand shiftX={48} className="mt-14 border-y border-[color:var(--color-border)] bg-[color:var(--color-background-surface)] py-3.5">
-        <HStack gap={4} vAlign="center" className="whitespace-nowrap px-6">
-          {MODULES.map((mod) => (
-            <HStack key={mod} gap={4} vAlign="center">
-              <Code color="secondary" className="text-xs">
-                turbo_llm/{mod}
-              </Code>
-              <Text size="xsm" color="secondary" aria-hidden="true">
-                ·
-              </Text>
-            </HStack>
-          ))}
-        </HStack>
-      </GsapParallaxBand>
     </section>
   );
 }

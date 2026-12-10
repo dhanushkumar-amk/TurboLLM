@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { Pause, Play, RotateCcw } from "lucide-react";
-import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { Code } from "@astryxdesign/core/Code";
@@ -25,10 +24,10 @@ const SCENARIOS: readonly PromptScenario[] = [
     label: "KV cache",
     prompt: "What does a KV cache do?",
     outputs: [
-      "Waiting for tokenizer and model execution",
+      "Tokenizing prompt…",
       "A KV cache",
       "A KV cache stores attention keys and values",
-      "A KV cache stores attention keys and values so each decode step only runs the newest token.",
+      "Stores K/V tensors so each decode step runs only the newest token.",
     ],
   },
   {
@@ -36,21 +35,21 @@ const SCENARIOS: readonly PromptScenario[] = [
     label: "RoPE",
     prompt: "How does RoPE encode position?",
     outputs: [
-      "Waiting for rotary frequency pairs",
+      "Building rotary frequencies…",
       "RoPE rotates",
-      "RoPE rotates query and key pairs by token index",
-      "RoPE rotates query and key pairs across 64-dim heads so relative distance shapes attention directly.",
+      "RoPE rotates query and key pairs",
+      "Rotates Q and K pairs across 64-dim heads to encode relative position.",
     ],
   },
   {
     id: "batch",
-    label: "Scheduler",
+    label: "Batching",
     prompt: "Why pad active K/V caches?",
     outputs: [
-      "Waiting for continuous batch step",
+      "Aligning decode batch…",
       "Active requests",
-      "Active requests share one decode batch",
-      "Active requests keep separate K/V caches, then pad and mask at decode so new prompts join mid-stream.",
+      "Active requests share one decode step",
+      "Pads per-request caches at decode so new prompts join mid-stream.",
     ],
   },
 ];
@@ -58,27 +57,27 @@ const SCENARIOS: readonly PromptScenario[] = [
 const STAGES = [
   {
     name: "Input",
-    detail: "Tokenize prompt",
+    detail: "Tokenize",
     tensor: "input_ids: (1, S)",
-    op: "QwenTokenizer + chat template",
+    op: "Tokenizer",
   },
   {
     name: "Prefill",
-    detail: "24 decoder layers",
+    detail: "24 layers",
     tensor: "hidden: (1, S, 896)",
-    op: "RMSNorm -> GQA 14:2 -> SwiGLU",
+    op: "GQA + SwiGLU",
   },
   {
     name: "KV cache",
-    detail: "Retain rotated K/V",
+    detail: "Store K/V",
     tensor: "kv: (24, 2, S, 64)",
-    op: "12,288 bytes / token (FP16)",
+    op: "12 KB / tok",
   },
   {
     name: "Decode",
-    detail: "Next token logits",
+    detail: "Next token",
     tensor: "logits: (1, 151,936)",
-    op: "1-token forward + sampler",
+    op: "Sampler",
   },
 ] as const;
 
@@ -102,18 +101,21 @@ export default function InferenceTrace() {
   return (
     <Card
       padding={0}
-      elevation="med"
-      className="overflow-hidden border border-[color:var(--color-border-emphasized)] bg-[color:var(--color-background-surface)]"
+      elevation="none"
+      className="overflow-hidden border border-[color:var(--color-border)] bg-[color:var(--color-background-card)]"
     >
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[color:var(--color-border)] bg-[color:var(--color-background-card)] px-5 py-3.5">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[color:var(--color-border)] bg-[color:var(--color-background-surface)] px-5 py-3">
         <HStack gap={2} vAlign="center">
-          <Badge label="LIVE TRACE" variant="teal" />
-          <Text size="sm" weight="medium">
-            One request inside TurboLLM
+          <span
+            aria-hidden="true"
+            className="h-2 w-2 rounded-full bg-[color:var(--color-accent)]"
+          />
+          <Text size="xsm" weight="medium" className="font-mono">
+            turbo_llm.trace
           </Text>
         </HStack>
 
-        <HStack gap={2} vAlign="center" className="flex-wrap">
+        <HStack gap={1.5} vAlign="center" className="flex-wrap">
           <SegmentedControl
             value={scenarioId}
             onChange={(value) => {
@@ -130,14 +132,15 @@ export default function InferenceTrace() {
           </SegmentedControl>
 
           <Button
-            label={playing ? "Pause" : "Play"}
+            label={playing ? "Pause trace" : "Play trace"}
             variant="ghost"
             size="sm"
+            isIconOnly
             icon={playing ? <Pause size={13} /> : <Play size={13} />}
             onClick={() => setPlaying((v) => !v)}
           />
           <Button
-            label="Replay"
+            label="Replay trace"
             variant="ghost"
             size="sm"
             isIconOnly
@@ -150,54 +153,50 @@ export default function InferenceTrace() {
         </HStack>
       </header>
 
-      <section className="grid grid-cols-1 border-b border-[color:var(--color-border)] md:grid-cols-12">
-        <article className="border-b border-[color:var(--color-border)] bg-[color:var(--color-background-body)] p-6 md:col-span-5 md:border-b-0 md:border-r">
-          <VStack gap={3}>
-            <Text type="label" color="secondary">
-              Prompt
+      <article className="border-b border-[color:var(--color-border)] bg-[color:var(--color-background-body)] px-5 py-4">
+        <HStack justify="between" vAlign="center" className="flex-wrap gap-2">
+          <VStack gap={0.5}>
+            <Text size="xsm" color="secondary" className="font-mono">
+              PROMPT
             </Text>
-            <Text size="xl" weight="medium" className="leading-snug tracking-tight">
+            <Text size="lg" weight="medium" className="tracking-tight">
               {scenario.prompt}
             </Text>
-            <HStack gap={2} className="pt-2 flex-wrap">
-              <Code size="inherit" color="secondary" className="text-xs">
-                {activeStage.tensor}
-              </Code>
-            </HStack>
           </VStack>
-        </article>
+          <Code color="secondary">{activeStage.tensor}</Code>
+        </HStack>
+      </article>
 
-        <article className="bg-[color:var(--color-background-body)] p-6 md:col-span-7">
-          <VStack gap={3}>
-            <HStack justify="between" vAlign="center">
-              <Text type="label" color="secondary">
-                Streamed output
-              </Text>
-              <Text size="xsm" color="accent" className="font-mono">
-                {activeStage.op}
-              </Text>
-            </HStack>
+      <article className="border-b border-[color:var(--color-border)] bg-[color:var(--color-background-card)] px-5 py-5">
+        <VStack gap={2}>
+          <HStack justify="between" vAlign="center">
+            <Text size="xsm" color="secondary" className="font-mono">
+              OUTPUT STREAM
+            </Text>
+            <Text size="xsm" color="accent" className="font-mono">
+              {activeStage.op}
+            </Text>
+          </HStack>
 
-            <motion.p
-              key={`${scenario.id}-${step}`}
-              initial={prefersReduced ? false : { opacity: 0.25, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-              className={`min-h-[60px] text-base leading-relaxed ${
-                step === 0
-                  ? "text-[color:var(--color-text-disabled)]"
-                  : "text-[color:var(--color-text-primary)]"
-              }`}
-            >
-              {scenario.outputs[step]}
-              <span
-                aria-hidden="true"
-                className={`turbo-caret ${playing ? "" : "turbo-caret-paused"}`}
-              />
-            </motion.p>
-          </VStack>
-        </article>
-      </section>
+          <motion.p
+            key={`${scenario.id}-${step}`}
+            initial={prefersReduced ? false : { opacity: 0.25, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+            className={`min-h-[54px] text-base leading-relaxed ${
+              step === 0
+                ? "text-[color:var(--color-text-disabled)]"
+                : "text-[color:var(--color-text-primary)]"
+            }`}
+          >
+            {scenario.outputs[step]}
+            <span
+              aria-hidden="true"
+              className={`turbo-caret ${playing ? "" : "turbo-caret-paused"}`}
+            />
+          </motion.p>
+        </VStack>
+      </article>
 
       <nav
         aria-label="Inference stages"
@@ -214,7 +213,7 @@ export default function InferenceTrace() {
                 setPlaying(false);
               }}
               aria-current={isSelected ? "step" : undefined}
-              className={`relative flex flex-col gap-1.5 px-5 py-4 text-left transition-colors ${
+              className={`relative flex flex-col gap-1 px-4 py-3.5 text-left transition-colors ${
                 isSelected
                   ? "bg-[color:var(--color-background-muted)]"
                   : "bg-[color:var(--color-background-surface)] hover:bg-[color:var(--color-background-card)]"
@@ -225,13 +224,14 @@ export default function InferenceTrace() {
                   0{index + 1}
                 </Text>
                 {isSelected && (
-                  <Text size="xsm" color="accent" className="font-mono">
-                    active
-                  </Text>
+                  <span
+                    aria-hidden="true"
+                    className="h-1.5 w-1.5 rounded-full bg-[color:var(--color-accent)]"
+                  />
                 )}
               </HStack>
               <Text
-                size="base"
+                size="sm"
                 weight="semibold"
                 color={isSelected ? "accent" : "primary"}
               >

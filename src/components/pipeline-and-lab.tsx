@@ -22,19 +22,17 @@ const PIPELINE_STEPS = [
     title: "Tokenizer & Embedding",
     module: "turbo_llm/model.py",
     shape: "(B, S) -> (B, S, 896)",
-    detail:
-      "Messages pass through Qwen's chat template and tokenizer into integer token IDs, then look up 896-wide embeddings tied to the output vocabulary.",
-    note: "Vocab size: 151,936 tokens · Tied input/output projection weights",
+    detail: "Maps prompt tokens into 896-dim embeddings tied to the output vocabulary.",
+    note: "151,936 vocab · Tied weights",
   },
   {
     id: "norm",
     index: "02",
     title: "Pre-Attention RMSNorm",
     module: "turbo_llm/layers/rms_norm.py",
-    shape: "(B, S, 896) -> FP32 norm -> FP16",
-    detail:
-      "Normalizes activations using root-mean-square scaling in FP32 intermediate precision before casting back to the active dtype to preserve numeric stability.",
-    note: "Verified element-wise against Qwen2RMSNorm on CUDA",
+    shape: "(B, S, 896) -> FP32 -> FP16",
+    detail: "Normalizes hidden states in FP32 precision, then casts back to FP16.",
+    note: "Exact Qwen2RMSNorm parity",
   },
   {
     id: "gqa",
@@ -42,9 +40,8 @@ const PIPELINE_STEPS = [
     title: "RoPE & Grouped-Query Attention",
     module: "turbo_llm/layers/attention.py",
     shape: "Q: (B, 14, S, 64) · K/V: (B, 2, S, 64)",
-    detail:
-      "Applies rotary position embeddings to Q and K, broadcasts 2 KV heads across 14 query heads (7:1 ratio), and runs causal attention via eager or SDPA.",
-    note: "7x smaller KV state than multi-head attention with 14 KV heads",
+    detail: "Applies rotary embeddings and shares 2 KV heads across 14 query heads.",
+    note: "7:1 GQA ratio · Eager or SDPA",
   },
   {
     id: "mlp",
@@ -52,9 +49,8 @@ const PIPELINE_STEPS = [
     title: "Residual & SwiGLU MLP",
     module: "turbo_llm/layers/mlp.py",
     shape: "896 -> 4,864 -> 896",
-    detail:
-      "Residual connection feeds post-attention RMSNorm into gated SiLU up-projection (4864 intermediate channels) and down-projection back to 896.",
-    note: "Repeated identically across all 24 transformer decoder blocks",
+    detail: "Gated SiLU projection across 24 identical transformer decoder blocks.",
+    note: "24 decoder layers",
   },
   {
     id: "kv",
@@ -62,9 +58,8 @@ const PIPELINE_STEPS = [
     title: "KV Cache & Paged Allocator",
     module: "turbo_llm/cache.py",
     shape: "(24, 2, B, 2, S_cached, 64)",
-    detail:
-      "Stores rotated K/V tensors across layers. Prefill writes S tokens at once; decode computes 1 token per request and appends directly into cache.",
-    note: "12,288 bytes per cached token in FP16 (0.375 GiB at 32,768 tokens)",
+    detail: "Caches rotated K/V states so decode appends one token per step.",
+    note: "12 KB/tok · 0.375 GiB @ 32K",
   },
   {
     id: "sample",
@@ -72,9 +67,8 @@ const PIPELINE_STEPS = [
     title: "Logits, Sampling & Scheduler",
     module: "turbo_llm/scheduler.py",
     shape: "(B, 1, 896) -> (B, 151,936)",
-    detail:
-      "Final RMSNorm and tied LM head emit vocabulary logits. Greedy, temperature, top-k, top-p, and repetition-penalty sampling pick the next token.",
-    note: "Continuous scheduler pads uneven caches to batch active decode steps",
+    detail: "Emits next-token logits with greedy, top-k, top-p, and continuous batching.",
+    note: "Token-boundary admission",
   },
 ] as const;
 
@@ -114,19 +108,18 @@ export default function PipelineAndLab() {
               <article className="grid grid-cols-1 items-end gap-6 lg:grid-cols-12">
                 <VStack gap={2} className="lg:col-span-7">
                   <Text type="label" color="accent" className="font-mono tracking-wider">
-                    02 / FORWARD PASS ANATOMY
+                    02 / PIPELINE
                   </Text>
                   <Heading
                     id="pipeline-title"
                     level={2}
                     className="!text-[clamp(2rem,4vw,3.1rem)] !leading-[1.08] !tracking-[-0.035em]"
                   >
-                    Trace every shape in the forward pass.
+                    Trace the forward pass.
                   </Heading>
                 </VStack>
-                <Text color="secondary" className="leading-relaxed lg:col-span-5">
-                  Select any stage of Qwen2.5-0.5B execution to inspect exact tensor dimensions,
-                  precision rules, and the implementing module in <Code>turbo_llm/</Code>.
+                <Text color="secondary" className="leading-relaxed lg:col-span-5 lg:text-right">
+                  Select a stage to inspect shapes and code.
                 </Text>
               </article>
             </ScrollReveal>
@@ -249,19 +242,18 @@ export default function PipelineAndLab() {
               <article className="grid grid-cols-1 items-end gap-6 lg:grid-cols-12">
                 <VStack gap={2} className="lg:col-span-7">
                   <Text type="label" color="accent" className="font-mono tracking-wider">
-                    03 / INTERACTIVE RESOURCE LAB
+                    03 / MEMORY LAB
                   </Text>
                   <Heading
                     id="lab-title"
                     level={2}
                     className="!text-[clamp(2rem,4vw,3.1rem)] !leading-[1.08] !tracking-[-0.035em]"
                   >
-                    Budget the KV cache before you serve.
+                    Budget the KV cache.
                   </Heading>
                 </VStack>
-                <Text color="secondary" className="leading-relaxed lg:col-span-5">
-                  Model-derived KV-cache estimator using TurboLLM&apos;s exact FP16 tensor layout (24
-                  layers, 2 KV heads, 64 dims) against an 8 GB RTX 3050 VRAM envelope.
+                <Text color="secondary" className="leading-relaxed lg:col-span-5 lg:text-right">
+                  12,288 B/token FP16 · 8 GB VRAM envelope.
                 </Text>
               </article>
             </ScrollReveal>
@@ -270,7 +262,7 @@ export default function PipelineAndLab() {
               <CraftedCard padding={0} elevation="med">
                 <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[color:var(--color-border)] bg-[color:var(--color-background-surface)] px-6 py-4">
                   <HStack gap={2} vAlign="center">
-                    <Badge label="MODEL ESTIMATE" variant="cyan" />
+                    <Badge label="MODEL ESTIMATE" variant="orange" />
                     <Text size="sm" weight="medium" className="font-mono">
                       24L × 2KV × 64D × K/V × FP16 = 12,288 B/tok
                     </Text>
@@ -328,10 +320,8 @@ export default function PipelineAndLab() {
                         }
                       />
 
-                      <Text size="xsm" color="secondary" className="leading-relaxed">
-                        Try sliding context to 32K at 1 sequence: exact KV storage equals{" "}
-                        <Code>0.375 GiB</Code> (<Code>402,653,184 bytes</Code>), matching{" "}
-                        <Code>architecture.md</Code>.
+                      <Text size="xsm" color="secondary">
+                        Baseline: 32K tokens at 1 sequence = <Code>0.375 GiB</Code>.
                       </Text>
                     </VStack>
 
@@ -346,7 +336,7 @@ export default function PipelineAndLab() {
                           </HStack>
                           <Badge
                             label={usedPercent > 85 ? "Tight VRAM" : "Healthy headroom"}
-                            variant={usedPercent > 85 ? "warning" : "teal"}
+                            variant={usedPercent > 85 ? "warning" : "orange"}
                           />
                         </HStack>
 
@@ -410,10 +400,8 @@ export default function PipelineAndLab() {
                           setRequests(typeof v === "number" ? v : v[0])
                         }
                       />
-                      <Text color="secondary" className="leading-relaxed">
-                        In <Code>turbo_llm/scheduler.py</Code>, non-streaming requests keep compact
-                        per-request caches and pad/mask uneven sequence lengths into a single decode
-                        step, admitting new arrivals at token boundaries.
+                      <Text color="secondary">
+                        Active requests keep compact caches and batch together at decode.
                       </Text>
                       <HStack gap={4} className="border-t border-[color:var(--color-border)] pt-4">
                         <VStack gap={0.5}>
@@ -465,7 +453,7 @@ export default function PipelineAndLab() {
                             </article>
                             <Badge
                               label={phase}
-                              variant={phase === "decode" ? "teal" : phase === "prefill" ? "cyan" : "neutral"}
+                              variant={phase === "decode" ? "orange" : phase === "prefill" ? "neutral" : "neutral"}
                             />
                           </article>
                         );

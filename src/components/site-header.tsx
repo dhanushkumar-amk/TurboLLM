@@ -2,17 +2,17 @@
 
 import { useState } from "react";
 import { motion, useMotionValueEvent, useScroll } from "motion/react";
-import { ArrowUpRight, Menu, X, Zap } from "lucide-react";
+import { ArrowUpRight, Menu, X } from "lucide-react";
 import { Button } from "@astryxdesign/core/Button";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Link } from "@astryxdesign/core/Link";
-import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
+import { TurboLogo } from "@/components/turbo-logo";
 
 const NAV_ITEMS = [
   { href: "#runtime", label: "Engine" },
   { href: "#pipeline", label: "Pipeline" },
-  { href: "#memory-lab", label: "Memory lab" },
+  { href: "#memory-lab", label: "Memory" },
   { href: "#benchmark", label: "Benchmarks" },
   { href: "#method", label: "Method" },
 ] as const;
@@ -29,50 +29,46 @@ export default function SiteHeader() {
 
   return (
     <motion.header
-      className={`sticky top-0 z-40 transition-colors duration-200 ${
-        scrolled
-          ? "border-b border-[color:var(--color-border)] bg-[color:var(--color-overlay)] backdrop-blur-xl"
-          : "border-b border-transparent bg-transparent"
+      className={`sticky top-0 z-40 transition-all duration-200 ${
+        scrolled ? "px-4 pt-3 md:px-6" : "border-b border-[color:var(--color-border)] bg-[color:var(--color-background-body)]"
       }`}
-      initial={{ y: -12, opacity: 0 }}
+      initial={{ y: -10, opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
-      transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
     >
-      <section className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-6 px-6 md:h-20 md:px-8">
-        <Link
-          href="#top"
-          hasUnderline={false}
-          className="inline-flex items-center gap-2.5 no-underline"
-        >
-          <span
-            className="grid h-8 w-8 place-items-center rounded-[var(--radius-element)] border border-[color:var(--color-accent)] bg-[color:var(--color-accent-muted)] text-[color:var(--color-accent)]"
-            aria-hidden="true"
-          >
-            <Zap size={16} strokeWidth={2.2} />
-          </span>
-          <Text weight="semibold" size="lg" className="tracking-tight text-[color:var(--color-text-primary)]">
-            TurboLLM
-          </Text>
-        </Link>
+      <section
+        className={`mx-auto flex items-center justify-between gap-4 transition-all duration-200 ${
+          scrolled
+            ? "h-14 max-w-[1160px] rounded-full border border-[color:var(--color-border-emphasized)] bg-[color:var(--color-overlay)] px-5 shadow-[0_10px_30px_-14px_var(--color-shadow)] backdrop-blur-xl"
+            : "h-16 max-w-[1200px] px-6 md:px-8"
+        }`}
+      >
+        <a href="#top" className="inline-flex shrink-0 items-center no-underline">
+          <TurboLogo />
+        </a>
 
-        <nav aria-label="Primary navigation" className="hidden items-center gap-7 md:flex">
+        <nav
+          aria-label="Primary navigation"
+          className="hidden items-center gap-1 rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-background-muted)] px-1.5 py-1 md:flex"
+        >
           {NAV_ITEMS.map((item) => (
             <Link
               key={item.href}
               href={item.href}
               hasUnderline={false}
               color="secondary"
-              className="text-sm transition-colors hover:text-[color:var(--color-text-primary)]"
+              size="sm"
+              className="rounded-full px-3.5 py-1.5 transition-colors hover:bg-[color:var(--color-background-card)] hover:text-[color:var(--color-text-primary)]"
             >
               {item.label}
             </Link>
           ))}
         </nav>
 
-        <HStack gap={2} vAlign="center">
+        <HStack gap={2} vAlign="center" className="shrink-0">
           <Button
-            label="Explore code"
-            variant="secondary"
+            label="GitHub"
+            variant="primary"
             size="sm"
             href="https://github.com/dhanushkumar-amk/TurboLLM"
             target="_blank"
@@ -93,7 +89,7 @@ export default function SiteHeader() {
       </section>
 
       {mobileOpen && (
-        <section className="border-t border-[color:var(--color-border)] bg-[color:var(--color-background-surface)] px-6 py-4 md:hidden">
+        <section className="mx-auto mt-2 max-w-[1160px] rounded-[var(--radius-container)] border border-[color:var(--color-border)] bg-[color:var(--color-background-card)] px-6 py-4 shadow-lg md:hidden">
           <VStack gap={3}>
             {NAV_ITEMS.map((item) => (
               <Link
@@ -107,7 +103,7 @@ export default function SiteHeader() {
               </Link>
             ))}
             <Button
-              label="Explore code on GitHub"
+              label="Explore on GitHub"
               variant="primary"
               size="sm"
               href="https://github.com/dhanushkumar-amk/TurboLLM"
