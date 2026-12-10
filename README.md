@@ -38,19 +38,9 @@ Follow every operation from tokenization and `RMSNorm` to `RoPE`, grouped-query 
 
 TurboLLM targets one pinned checkpoint—[`Qwen/Qwen2.5-0.5B-Instruct`](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct) at revision `7ae557604adf67be50417f59c2c2f167def9a775`—so every tensor dimension and memory calculation is concrete:
 
-```text
-Prompt ─▶ Tokenizer ─▶ Embedding (B, S, 896)
-                            │
-                            ▼  × 24 Decoder Layers
-                 ┌─────────────────────────────┐
-                 │ RMSNorm ─▶ Q/K/V + RoPE     │
-                 │   └─▶ GQA (14 Q / 2 KV)     │◀──▶ KV Cache (24, 2, B, S, 64)
-                 │       └─▶ Residual + SwiGLU │     12,288 bytes / token (FP16)
-                 └─────────────────────────────┘
-                            │
-                            ▼
-                 Final RMSNorm ─▶ Tied LM Head (151,936 logits) ─▶ Sampler ─▶ SSE Stream
-```
+<div align="center">
+  <img src="public/images/architecture-diagram.png" alt="TurboLLM end-to-end architecture diagram" width="100%" />
+</div>
 
 | Dimension | Spec | Notes |
 |---|---|---|
