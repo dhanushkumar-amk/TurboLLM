@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import asyncio
 import types
 import unittest
+from unittest.mock import patch
 
 import torch
 from fastapi.testclient import TestClient
@@ -9,7 +11,9 @@ from fastapi.testclient import TestClient
 from turbo_llm.cache import PagedKVCache
 from turbo_llm.generation import generate
 from turbo_llm.layers.attention import GroupedQueryAttention, paged_attention
+from turbo_llm.layers.triton_ops import rmsnorm_forward
 from turbo_llm.model import CausalLMModel
+from turbo_llm.scheduler import ContinuousBatchScheduler
 from turbo_llm.server import Engine, create_app
 from turbo_llm.speculative import speculative_generate
 from turbo_llm.structured import (
@@ -122,6 +126,57 @@ class V21Tests(unittest.TestCase):
             choice = res.json()["choices"][0]
             self.assertEqual(choice["finish_reason"], "tool_calls")
             self.assertEqual(choice["message"]["tool_calls"][0]["function"]["name"], "get_kv_size")
+
+    def test_zero_gather_scheduler_decode_with_causal_lm_and_rmsnorm(self):
+        torch.manual_seed(11)
+        cfg = types.SimpleNamespace(
+            model_type="qwen2",
+            hidden_size=32,
+            intermediate_size=64,
+            num_attention_heads=4,
+            num_key_value_heads=2,
+            vocab_size=48,
+            num_hidden_layers=2,
+            rms_norm_eps=1e-6,
+            max_position_embeddings=64,
+            rope_theta=10_000.0,
+            tie_word_embeddings=True,
+        )
+        model = CausalLMModel(cfg).float().eval()
+        prompt = torch.tensor([[1, 2, 3, 4]])
+        expected = generate(model, prompt, max_new_tokens=5, eos_token_id=None).sequences
+
+        cache = PagedKVCache(
+            num_layers=2,
+            num_blocks=16,
+            num_key_value_heads=2,
+            block_size=2,
+            head_dim=8,
+            device="cpu",
+            dtype=torch.float32,
+            enable_prefix_cache=True,
+        )
+        scheduler = ContinuousBatchScheduler(
+            model,
+            pad_token_id=0,
+            max_batch_size=4,
+            queue_limit=4,
+            batch_window_seconds=0.001,
+            paged_cache=cache,
+        )
+
+        async def run():
+            with patch.object(cache, "read", side_effect=AssertionError("decode should not call cache.read")):
+                actual = await scheduler.submit(prompt, max_new_tokens=5, eos_token_id=None)
+            self.assertTrue(torch.equal(actual, expected))
+            self.assertEqual(cache.free_count, 16)
+
+        asyncio.run(run())
+
+        x = torch.randn(2, 4, 32)
+        w = torch.randn(32)
+        y = rmsnorm_forward(x, w, 1e-6, unit_offset=True)
+        self.assertEqual(y.shape, x.shape)
 
 
 if __name__ == "__main__":

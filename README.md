@@ -28,10 +28,10 @@ Follow every operation from tokenization and `RMSNorm` to `RoPE`, grouped-query 
 
 | Component | Implementation | Key File |
 |---|---|---|
-| **Multi-Model Engine** | `CausalLMModel` supporting `qwen2`, `qwen3`, `llama`, `mistral`, `gemma`, `gemma2`, and `phi3` with HF parity | [`turbo_llm/model.py`](turbo_llm/model.py) |
-| **Paged KV Memory** | `PagedKVCache` block allocator (`12,288 B/token` in FP16 on Qwen2.5-0.5B) wired into the scheduler | [`turbo_llm/cache.py`](turbo_llm/cache.py) |
-| **Continuous Scheduler** | Batches prefill + decode steps across uneven prompts with paged KV blocks and live SSE token streaming | [`turbo_llm/scheduler.py`](turbo_llm/scheduler.py) |
-| **Self-Hosted Serving** | `turbollm serve` CLI, `Dockerfile`, and FastAPI `/v1/models`, `/v1/chat/completions` (SSE + `stop`), `/batch` | [`turbo_llm/cli.py`](turbo_llm/cli.py) |
+| **Multi-Model Engine** | `CausalLMModel` supporting `qwen2`, `qwen3`, `llama`, `mistral`, `gemma`, `gemma2`, and `phi3` + INT8/INT4 quantization | [`turbo_llm/model.py`](turbo_llm/model.py) |
+| **Zero-Gather Paged KV** | `PagedKVCache` with Automatic Prefix Caching and direct block-table `paged_attention` decode | [`turbo_llm/cache.py`](turbo_llm/cache.py) |
+| **Continuous Scheduler** | Batches prefill + decode steps with `torch.compile` option, speculative decoding, and scheduled SSE | [`turbo_llm/scheduler.py`](turbo_llm/scheduler.py) |
+| **Self-Hosted Serving** | `turbollm serve` CLI (`--quantize`, `--compile`, `--draft-model`), `Dockerfile`, `/v1/models`, `tools` & JSON mode | [`turbo_llm/cli.py`](turbo_llm/cli.py) |
 | **Web Studio & Playground** | Dark-mode landing page, interactive forward-pass & KV lab, and live `/playground` connected to CUDA | [`src/app/playground/page.tsx`](src/app/playground/page.tsx) |
 
 ---
@@ -138,7 +138,7 @@ npx astryx doctor --built .
 | `GET /health` | Liveness & model metadata | Reports loaded model ID and `supported_model_types` |
 | `GET /v1/models` | OpenAI-compatible model list | Lists active served model and supported families |
 | `GET /metrics` | Request, KV & latency counters | Tracks requests, tokens, p50/p95 latency, `paged_kv_blocks_free`, and CUDA VRAM |
-| `POST /v1/chat/completions` | Chat completion & SSE stream | Both JSON and `stream: true` route through `ContinuousBatchScheduler` with `stop` support |
+| `POST /v1/chat/completions` | Chat completion & SSE stream | Scheduled continuous batching with `stop`, `response_format` (`json_object`), and `tools` support |
 | `POST /batch` | Static prompt batching | Equal-length static batch execution (`1–16` prompts) |
 
 <details>

@@ -5,7 +5,7 @@ from __future__ import annotations
 import torch
 from torch import nn
 
-from turbo_llm.layers.attention import GroupedQueryAttention
+from turbo_llm.layers.attention import GroupedQueryAttention, paged_attention
 from turbo_llm.layers.mlp import SwiGLU
 from turbo_llm.layers.rms_norm import RMSNorm
 from turbo_llm.layers.rope import RotaryEmbedding
@@ -62,6 +62,7 @@ class DecoderLayer(nn.Module):
         position_ids: torch.Tensor,
         attention_mask: torch.Tensor | None = None,
         past_key_value: tuple[torch.Tensor, torch.Tensor] | None = None,
+        paged_kv: tuple[torch.Tensor, torch.Tensor, list[list[int]], list[int]] | None = None,
     ) -> tuple[torch.Tensor, tuple[torch.Tensor, torch.Tensor]]:
         batch, sequence, _ = hidden_states.shape
         residual = hidden_states
@@ -79,10 +80,16 @@ class DecoderLayer(nn.Module):
             query = self.self_attn["q_norm"](query)
             key = self.self_attn["k_norm"](key)
         query, key = self.rotary(query, key, position_ids)
-        if past_key_value is not None:
-            key = torch.cat((past_key_value[0], key), dim=2)
-            value = torch.cat((past_key_value[1], value), dim=2)
-        attention_output = self.attention(query, key, value, attention_mask=attention_mask)
+        if paged_kv is not None and sequence == 1:
+            key_blocks, value_blocks, block_table, seq_lengths = paged_kv
+            attention_output = paged_attention(
+                query, key_blocks, value_blocks, block_table, seq_lengths, current_kv=(key, value)
+            )
+        else:
+            if past_key_value is not None:
+                key = torch.cat((past_key_value[0], key), dim=2)
+                value = torch.cat((past_key_value[1], value), dim=2)
+            attention_output = self.attention(query, key, value, attention_mask=attention_mask)
         attention_output = attention_output.reshape(batch, sequence, -1)
         hidden_states = residual + self.self_attn["o_proj"](attention_output)
         residual = hidden_states

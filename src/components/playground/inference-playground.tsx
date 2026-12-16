@@ -87,6 +87,7 @@ export default function InferencePlayground() {
   const [topK, setTopK] = useState(40);
   const [repetitionPenalty, setRepetitionPenalty] = useState(1.05);
   const [seedInput, setSeedInput] = useState("");
+  const [jsonMode, setJsonMode] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
 
   const [output, setOutput] = useState("");
@@ -162,6 +163,7 @@ export default function InferencePlayground() {
       top_k: topK,
       repetition_penalty: repetitionPenalty,
       ...(parsedSeed !== null && Number.isFinite(parsedSeed) ? { seed: parsedSeed } : {}),
+      ...(jsonMode ? { response_format: { type: "json_object" } } : {}),
       stream: streamEnabled,
     };
 
@@ -605,6 +607,15 @@ export default function InferencePlayground() {
             width="100%"
           />
 
+          <Switch
+            label="JSON object mode"
+            value={jsonMode}
+            onChange={setJsonMode}
+            labelPosition="start"
+            labelSpacing="spread"
+            width="100%"
+          />
+
           <HStack justify="between" vAlign="center" className="pt-2">
             <Button
               label="Reset defaults"
@@ -615,6 +626,7 @@ export default function InferencePlayground() {
                 setTopK(40);
                 setRepetitionPenalty(1.05);
                 setSeedInput("");
+                setJsonMode(false);
                 setSystemPrompt("You are TurboLLM, a concise systems and ML assistant.");
               }}
             />

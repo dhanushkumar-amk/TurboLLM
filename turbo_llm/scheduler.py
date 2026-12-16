@@ -11,7 +11,7 @@ import torch
 from starlette.concurrency import run_in_threadpool
 
 from turbo_llm.cache import PagedKVCache
-from turbo_llm.model import QwenModel
+from turbo_llm.model import CausalLMModel, QwenModel
 from turbo_llm.sampling import sample_next_token
 from turbo_llm.generation import DEFAULT_EOS_TOKEN_IDS
 
@@ -224,16 +224,23 @@ class ContinuousBatchScheduler:
                         self.paged_cache.release(job.request_id)
                 active = []
 
-    async def _forward(self, input_ids, attention_mask=None, position_ids=None, past_key_values=None):
+    async def _forward(
+        self,
+        input_ids,
+        attention_mask=None,
+        position_ids=None,
+        past_key_values=None,
+        paged_kv=None,
+    ):
         if self.execution_semaphore is None:
             return await run_in_threadpool(
                 self._forward_fn, self.model, input_ids, attention_mask,
-                position_ids, past_key_values,
+                position_ids, past_key_values, paged_kv,
             )
         async with self.execution_semaphore:
             return await run_in_threadpool(
                 self._forward_fn, self.model, input_ids, attention_mask,
-                position_ids, past_key_values,
+                position_ids, past_key_values, paged_kv,
             )
 
     async def _prefill(self, jobs: list[_Job]) -> list[_Job]:
@@ -327,6 +334,30 @@ class ContinuousBatchScheduler:
         if not jobs:
             return []
         device = next(self.model.parameters()).device
+        if self.paged_cache is not None and isinstance(self.model, CausalLMModel):
+            request_ids = [job.request_id for job in jobs]
+            cache_lengths = [self.paged_cache.lengths[rid] for rid in request_ids]
+            positions = torch.tensor(
+                [[length] for length in cache_lengths], dtype=torch.long, device=device
+            )
+            input_ids = torch.cat([job.input_ids[:, -1:].to(device) for job in jobs], dim=0)
+            output = await self._forward(
+                input_ids, None, positions, None, paged_kv=(self.paged_cache, request_ids)
+            )
+            active = []
+            for row, job in enumerate(jobs):
+                k_tok = torch.stack(
+                    [key[row, :, -1, :] for key, _ in output.past_key_values], dim=0
+                )
+                v_tok = torch.stack(
+                    [value[row, :, -1, :] for _, value in output.past_key_values], dim=0
+                )
+                self.paged_cache.append(job.request_id, k_tok, v_tok)
+                self._sample_and_advance(job, output.logits[row:row + 1, -1, :])
+                if not self._finish_if_done(job):
+                    active.append(job)
+            return active
+
         if self.paged_cache is not None:
             per_job_kv = [self.paged_cache.read(job.request_id) for job in jobs]
             cache_lengths = [kv[0].shape[2] for kv in per_job_kv]
@@ -420,7 +451,15 @@ class ContinuousBatchScheduler:
 
 
 @torch.inference_mode()
-def _model_forward(model, input_ids, attention_mask, position_ids, past_key_values):
+def _model_forward(
+    model, input_ids, attention_mask, position_ids, past_key_values, paged_kv=None
+):
+    if paged_kv is not None:
+        return model(
+            input_ids,
+            position_ids=position_ids,
+            paged_kv=paged_kv,
+        )
     return model(
         input_ids,
         past_key_values=past_key_values,

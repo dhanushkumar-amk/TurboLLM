@@ -133,11 +133,13 @@ def paged_attention(
     value_blocks: torch.Tensor,
     block_table: list[list[int]],
     seq_lengths: list[int],
+    current_kv: tuple[torch.Tensor, torch.Tensor] | None = None,
 ) -> torch.Tensor:
     """Zero-gather online-softmax attention directly over non-contiguous KV pages.
 
     ``query`` has shape ``(batch, Hq, 1, D)``; ``key_blocks`` and ``value_blocks``
-    have shape ``(num_blocks, Hkv, block_size, D)``. Returns ``(batch, 1, Hq, D)``.
+    have shape ``(num_blocks, Hkv, block_size, D)``. Optional ``current_kv`` holds
+    the uncached current decode token ``(batch, Hkv, 1, D)``. Returns ``(batch, 1, Hq, D)``.
     """
     if query.ndim != 4 or query.shape[2] != 1:
         raise ValueError("query must have shape (batch, Hq, 1, D)")
@@ -157,21 +159,31 @@ def paged_attention(
         running_sum = torch.zeros((1, num_q_heads, 1, 1), device=query.device, dtype=torch.float32)
         acc = torch.zeros((1, num_q_heads, 1, head_dim), device=query.device, dtype=torch.float32)
 
-        for block_idx, phys_block in enumerate(block_table[b]):
-            remaining = total - block_idx * block_size
-            if remaining <= 0:
-                break
-            valid = min(block_size, remaining)
-            k_blk = repeat_kv(key_blocks[phys_block : phys_block + 1, :, :valid, :], groups).float()
-            v_blk = repeat_kv(value_blocks[phys_block : phys_block + 1, :, :valid, :], groups).float()
-            scores = torch.matmul(q_b, k_blk.transpose(-2, -1)) * scale
+        def _accumulate(k_chunk: torch.Tensor, v_chunk: torch.Tensor) -> None:
+            nonlocal running_max, running_sum, acc
+            k_rep = repeat_kv(k_chunk, groups).float()
+            v_rep = repeat_kv(v_chunk, groups).float()
+            scores = torch.matmul(q_b, k_rep.transpose(-2, -1)) * scale
             block_max = scores.amax(dim=-1, keepdim=True)
             new_max = torch.maximum(running_max, block_max)
             exp_prev = torch.exp(running_max - new_max)
             exp_cur = torch.exp(scores - new_max)
             running_sum = running_sum * exp_prev + exp_cur.sum(dim=-1, keepdim=True)
-            acc = acc * exp_prev + torch.matmul(exp_cur, v_blk)
+            acc = acc * exp_prev + torch.matmul(exp_cur, v_rep)
             running_max = new_max
+
+        for block_idx, phys_block in enumerate(block_table[b]):
+            remaining = total - block_idx * block_size
+            if remaining <= 0:
+                break
+            valid = min(block_size, remaining)
+            _accumulate(
+                key_blocks[phys_block : phys_block + 1, :, :valid, :],
+                value_blocks[phys_block : phys_block + 1, :, :valid, :],
+            )
+
+        if current_kv is not None:
+            _accumulate(current_kv[0][b : b + 1], current_kv[1][b : b + 1])
 
         outputs.append((acc / running_sum.clamp_min(1e-12)).to(query.dtype).transpose(1, 2))
 

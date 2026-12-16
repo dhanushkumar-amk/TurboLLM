@@ -5,6 +5,8 @@ from __future__ import annotations
 import torch
 from torch import nn
 
+from turbo_llm.layers.triton_ops import rmsnorm_forward
+
 
 class RMSNorm(nn.Module):
     """Root mean square normalization over the final hidden dimension."""
@@ -25,9 +27,6 @@ class RMSNorm(nn.Module):
                 f"expected final dimension {self.weight.numel()}, got {tuple(hidden_states.shape)}"
             )
 
-        input_dtype = hidden_states.dtype
-        values = hidden_states.float()
-        mean_square = values.square().mean(dim=-1, keepdim=True)
-        normalized = values * torch.rsqrt(mean_square + self.eps)
-        scale = 1.0 + self.weight.float() if self.unit_offset else self.weight.float()
-        return (normalized * scale).to(input_dtype)
+        return rmsnorm_forward(
+            hidden_states, self.weight, self.eps, unit_offset=self.unit_offset
+        )
