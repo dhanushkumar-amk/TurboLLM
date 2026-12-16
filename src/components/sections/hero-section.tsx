@@ -55,7 +55,7 @@ export default function HeroSection() {
                     className="turbo-dot-glow h-1.5 w-1.5 rounded-full bg-[color:var(--color-accent)]"
                   />
                   <Text size="sm" color="secondary" className="font-mono !text-[12px]">
-                    Qwen2.5-0.5B · CUDA FP16
+                    Qwen · Llama · Mistral · Gemma · Phi-3
                   </Text>
                 </HStack>
               </motion.article>
@@ -86,9 +86,9 @@ export default function HeroSection() {
                   size="lg"
                   color="secondary"
                   justify="center"
-                  className="max-w-[36ch]"
+                  className="max-w-[38ch]"
                 >
-                  Inspect layers. Own the cache. Measure serving.
+                  7 open-weight families. Inspect every layer. Own the cache.
                 </Text>
               </motion.article>
 

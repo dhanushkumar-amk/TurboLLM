@@ -4,8 +4,8 @@
 
 **LLM inference, down to the tensor.**
 
-An open PyTorch inference engine and interactive web study built around **`Qwen/Qwen2.5-0.5B-Instruct`**.
-Follow every operation from tokenization and `RMSNorm` to `RoPE`, grouped-query attention, `SwiGLU`, KV-cache allocation, continuous decode batching, and SSE streaming.
+An open PyTorch inference engine and interactive web studio supporting **7 open-weight model families** (`qwen2`, `qwen3`, `llama`, `mistral`, `gemma`, `gemma2`, `phi3`) with a pinned **`Qwen/Qwen2.5-0.5B-Instruct`** baseline.
+Follow every operation from tokenization and `RMSNorm` to `RoPE`, grouped-query attention, `SwiGLU`, `PagedKVCache`, continuous decode batching, and scheduled SSE streaming.
 
 [![Live Demo](https://img.shields.io/badge/Live_Demo-turbollm.vercel.app-F03603?style=flat-square&logo=vercel&logoColor=white)](https://turbollm.vercel.app/)
 [![CI](https://github.com/dhanushkumar-amk/TurboLLM/actions/workflows/ci.yml/badge.svg)](https://github.com/dhanushkumar-amk/TurboLLM/actions/workflows/ci.yml)
@@ -28,11 +28,11 @@ Follow every operation from tokenization and `RMSNorm` to `RoPE`, grouped-query 
 
 | Component | Implementation | Key File |
 |---|---|---|
-| **Verified Forward Pass** | `RMSNorm` (FP32 accum), `RoPE`, causal `GQA` (`14:2`), and `SwiGLU` checked against Hugging Face logits | [`turbo_llm/model.py`](turbo_llm/model.py) |
-| **Explicit KV Memory** | Contiguous decode cache and educational paged block allocator (`12,288 B/token` in FP16) | [`turbo_llm/cache.py`](turbo_llm/cache.py) |
-| **Continuous Scheduler** | Batches live decode steps across uneven prompt lengths and admits requests at token boundaries | [`turbo_llm/scheduler.py`](turbo_llm/scheduler.py) |
-| **OpenAI-Subset API** | FastAPI server exposing `/health`, `/metrics`, `/v1/chat/completions` (with SSE), and `/batch` | [`turbo_llm/server.py`](turbo_llm/server.py) |
-| **Interactive Web UI** | Live execution trace, forward-pass pipeline diagram, KV-cache & scheduler lab, and benchmark explorer | [`src/app/page.tsx`](src/app/page.tsx) |
+| **Multi-Model Engine** | `CausalLMModel` supporting `qwen2`, `qwen3`, `llama`, `mistral`, `gemma`, `gemma2`, and `phi3` with HF parity | [`turbo_llm/model.py`](turbo_llm/model.py) |
+| **Paged KV Memory** | `PagedKVCache` block allocator (`12,288 B/token` in FP16 on Qwen2.5-0.5B) wired into the scheduler | [`turbo_llm/cache.py`](turbo_llm/cache.py) |
+| **Continuous Scheduler** | Batches prefill + decode steps across uneven prompts with paged KV blocks and live SSE token streaming | [`turbo_llm/scheduler.py`](turbo_llm/scheduler.py) |
+| **Self-Hosted Serving** | `turbollm serve` CLI, `Dockerfile`, and FastAPI `/v1/models`, `/v1/chat/completions` (SSE + `stop`), `/batch` | [`turbo_llm/cli.py`](turbo_llm/cli.py) |
+| **Web Studio & Playground** | Dark-mode landing page, interactive forward-pass & KV lab, and live `/playground` connected to CUDA | [`src/app/playground/page.tsx`](src/app/playground/page.tsx) |
 
 ---
 
@@ -85,14 +85,21 @@ TurboLLM/
 
 ## Quickstart
 
-### 1. Python Inference Engine & Local API
+### 1. Self-Host the Inference Engine (`turbollm serve`)
 
 Keep ML dependencies in `.venv` separate from the Next.js frontend:
 
 ```powershell
 python -m pip install -r requirements-ml.txt
-python scripts/reference_run.py
-uvicorn turbo_llm.server:app --host 127.0.0.1 --port 8000
+python -m pip install -e .
+turbollm serve Qwen/Qwen2.5-0.5B-Instruct --host 127.0.0.1 --port 8000
+```
+
+Or run any supported family (`Qwen/Qwen3-0.6B`, `meta-llama/Llama-3.2-1B-Instruct`, `mistralai/...`, `google/gemma-2-...`, `microsoft/Phi-3-...`) or Docker:
+
+```bash
+docker build -t turbollm .
+docker run --gpus all -p 8000:8000 turbollm Qwen/Qwen2.5-0.5B-Instruct --port 8000
 ```
 
 Smoke-test the live server (`/health`, non-streaming completion, and SSE streaming):
@@ -112,7 +119,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:3000` in your browser, and validate changes with:
+Open `http://localhost:3000` for the landing page and `http://localhost:3000/playground` for live streaming inference against your local server, and validate changes with:
 
 ```bash
 npm run lint
@@ -128,9 +135,10 @@ npx astryx doctor --built .
 
 | Method & Path | Purpose | Notes |
 |---|---|---|
-| `GET /health` | Liveness & model metadata | Reports loaded model ID and revision |
-| `GET /metrics` | Request & token counters | Tracks total requests, errors, prompt/completion tokens |
-| `POST /v1/chat/completions` | Chat completion & SSE stream | Non-streaming routes through `ContinuousBatchScheduler`; `stream: true` streams SSE chunks |
+| `GET /health` | Liveness & model metadata | Reports loaded model ID and `supported_model_types` |
+| `GET /v1/models` | OpenAI-compatible model list | Lists active served model and supported families |
+| `GET /metrics` | Request, KV & latency counters | Tracks requests, tokens, p50/p95 latency, `paged_kv_blocks_free`, and CUDA VRAM |
+| `POST /v1/chat/completions` | Chat completion & SSE stream | Both JSON and `stream: true` route through `ContinuousBatchScheduler` with `stop` support |
 | `POST /batch` | Static prompt batching | Equal-length static batch execution (`1–16` prompts) |
 
 <details>

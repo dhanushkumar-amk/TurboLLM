@@ -116,6 +116,13 @@ class PagedKVCache:
         self.storage[:, 1, block, :, page_offset, :].copy_(values)
         self.lengths[request_id] = offset + 1
 
+    def append_sequence(self, request_id: str, keys: torch.Tensor, values: torch.Tensor) -> None:
+        """Append a sequence of tokens across all layers; K/V shape is (L, Hkv, S, D)."""
+        if keys.ndim != 4 or values.shape != keys.shape:
+            raise ValueError("sequence K/V must have shape (L, Hkv, S, D)")
+        for pos in range(keys.shape[2]):
+            self.append(request_id, keys[:, :, pos, :], values[:, :, pos, :])
+
     def read(self, request_id: str) -> tuple[torch.Tensor, torch.Tensor]:
         if request_id not in self.request_blocks:
             raise KeyError(f"unknown request: {request_id}")

@@ -1,14 +1,16 @@
-"""Continuous decode scheduler with per-request contiguous KV caches."""
+"""Continuous decode scheduler with optional paged KV cache backing."""
 
 from __future__ import annotations
 
 import asyncio
-from dataclasses import dataclass
+import uuid
+from dataclasses import dataclass, field
 from collections.abc import AsyncIterator, Sequence
 
 import torch
 from starlette.concurrency import run_in_threadpool
 
+from turbo_llm.cache import PagedKVCache
 from turbo_llm.model import QwenModel
 from turbo_llm.sampling import sample_next_token
 from turbo_llm.generation import DEFAULT_EOS_TOKEN_IDS
@@ -25,6 +27,7 @@ class _Job:
     top_p: float
     repetition_penalty: float
     seed: int | None
+    request_id: str = field(default_factory=lambda: f"job-{uuid.uuid4().hex}")
     generated: int = 0
     generator: torch.Generator | None = None
     past_key_values: tuple[tuple[torch.Tensor, torch.Tensor], ...] | None = None
@@ -43,6 +46,7 @@ class ContinuousBatchScheduler:
         queue_limit: int = 32,
         batch_window_seconds: float = 0.005,
         execution_semaphore: asyncio.Semaphore | None = None,
+        paged_cache: PagedKVCache | None = None,
     ) -> None:
         if min(max_batch_size, queue_limit) <= 0 or batch_window_seconds < 0:
             raise ValueError("batch and queue sizes must be positive; window cannot be negative")
@@ -51,6 +55,7 @@ class ContinuousBatchScheduler:
         self.max_batch_size = max_batch_size
         self.batch_window_seconds = batch_window_seconds
         self.execution_semaphore = execution_semaphore
+        self.paged_cache = paged_cache
         self.queue: asyncio.Queue[_Job] = asyncio.Queue(maxsize=queue_limit)
         self._worker_task: asyncio.Task | None = None
         self._worker_lock = asyncio.Lock()
@@ -125,6 +130,8 @@ class ContinuousBatchScheduler:
             return await job.future
         except asyncio.CancelledError:
             job.future.cancel()
+            if self.paged_cache is not None:
+                self.paged_cache.release(job.request_id)
             self.requests_cancelled += 1
             raise
 
@@ -163,12 +170,20 @@ class ContinuousBatchScheduler:
         finally:
             if not job.future.done():
                 job.future.cancel()
+                if self.paged_cache is not None:
+                    self.paged_cache.release(job.request_id)
                 self.requests_cancelled += 1
 
     async def _run(self) -> None:
         active: list[_Job] = []
         while True:
-            previous_active = [job for job in active if not job.future.cancelled()]
+            previous_active = []
+            for job in active:
+                if job.future.cancelled():
+                    if self.paged_cache is not None:
+                        self.paged_cache.release(job.request_id)
+                else:
+                    previous_active.append(job)
             incoming: list[_Job] = []
             if not previous_active:
                 try:
@@ -202,6 +217,8 @@ class ContinuousBatchScheduler:
                         job.future.set_exception(exc)
                     if job.token_queue is not None:
                         job.token_queue.put_nowait(exc)
+                    if self.paged_cache is not None:
+                        self.paged_cache.release(job.request_id)
                 active = []
 
     async def _forward(self, input_ids, attention_mask=None, position_ids=None, past_key_values=None):
@@ -233,29 +250,57 @@ class ContinuousBatchScheduler:
         active = []
         for row, job in enumerate(jobs):
             pad_count = max_length - job.input_ids.shape[1]
-            job.past_key_values = tuple(
-                (key[row:row + 1, :, pad_count:, :].contiguous(),
-                 value[row:row + 1, :, pad_count:, :].contiguous())
-                for key, value in output.past_key_values
-            )
+            if self.paged_cache is not None:
+                k_layers = torch.stack(
+                    [key[row, :, pad_count:, :] for key, _ in output.past_key_values], dim=0
+                )
+                v_layers = torch.stack(
+                    [value[row, :, pad_count:, :] for _, value in output.past_key_values], dim=0
+                )
+                self.paged_cache.create_request(job.request_id)
+                self.paged_cache.append_sequence(job.request_id, k_layers, v_layers)
+            else:
+                job.past_key_values = tuple(
+                    (key[row:row + 1, :, pad_count:, :].contiguous(),
+                     value[row:row + 1, :, pad_count:, :].contiguous())
+                    for key, value in output.past_key_values
+                )
             self._sample_and_advance(job, output.logits[row:row + 1, -1, :])
             if not self._finish_if_done(job):
                 active.append(job)
         return active
 
     async def _decode(self, jobs: list[_Job]) -> list[_Job]:
-        jobs = [job for job in jobs if not job.future.cancelled()]
+        kept_jobs = []
+        for job in jobs:
+            if job.future.cancelled():
+                if self.paged_cache is not None:
+                    self.paged_cache.release(job.request_id)
+            else:
+                kept_jobs.append(job)
+        jobs = kept_jobs
         if not jobs:
             return []
         device = next(self.model.parameters()).device
-        cache_lengths = [job.past_key_values[0][0].shape[2] for job in jobs]
+        if self.paged_cache is not None:
+            per_job_kv = [self.paged_cache.read(job.request_id) for job in jobs]
+            cache_lengths = [kv[0].shape[2] for kv in per_job_kv]
+            num_layers = per_job_kv[0][0].shape[0]
+        else:
+            per_job_kv = None
+            cache_lengths = [job.past_key_values[0][0].shape[2] for job in jobs]
+            num_layers = len(jobs[0].past_key_values)
         max_cache_length = max(cache_lengths)
         batch_size = len(jobs)
         batched_cache = []
-        for layer_index in range(len(jobs[0].past_key_values)):
+        for layer_index in range(num_layers):
             key_rows, value_rows = [], []
-            for job, cache_length in zip(jobs, cache_lengths):
-                key, value = job.past_key_values[layer_index]
+            for idx, (job, cache_length) in enumerate(zip(jobs, cache_lengths)):
+                if per_job_kv is not None:
+                    key = per_job_kv[idx][0][layer_index:layer_index + 1]
+                    value = per_job_kv[idx][1][layer_index:layer_index + 1]
+                else:
+                    key, value = job.past_key_values[layer_index]
                 pad = max_cache_length - cache_length
                 key_rows.append(torch.nn.functional.pad(key, (0, 0, pad, 0)))
                 value_rows.append(torch.nn.functional.pad(value, (0, 0, pad, 0)))
@@ -272,12 +317,21 @@ class ContinuousBatchScheduler:
         )
         active = []
         for row, (job, cache_length) in enumerate(zip(jobs, cache_lengths)):
-            start = max_cache_length - cache_length
-            job.past_key_values = tuple(
-                (key[row:row + 1, :, start:, :].contiguous(),
-                 value[row:row + 1, :, start:, :].contiguous())
-                for key, value in output.past_key_values
-            )
+            if self.paged_cache is not None:
+                k_tok = torch.stack(
+                    [key[row, :, -1, :] for key, _ in output.past_key_values], dim=0
+                )
+                v_tok = torch.stack(
+                    [value[row, :, -1, :] for _, value in output.past_key_values], dim=0
+                )
+                self.paged_cache.append(job.request_id, k_tok, v_tok)
+            else:
+                start = max_cache_length - cache_length
+                job.past_key_values = tuple(
+                    (key[row:row + 1, :, start:, :].contiguous(),
+                     value[row:row + 1, :, start:, :].contiguous())
+                    for key, value in output.past_key_values
+                )
             self._sample_and_advance(job, output.logits[row:row + 1, -1, :])
             if not self._finish_if_done(job):
                 active.append(job)
@@ -310,6 +364,8 @@ class ContinuousBatchScheduler:
             ))
         )
         if finished:
+            if self.paged_cache is not None:
+                self.paged_cache.release(job.request_id)
             if not job.future.done():
                 job.future.set_result(job.input_ids)
             if job.token_queue is not None:

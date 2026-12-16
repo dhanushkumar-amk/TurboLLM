@@ -6,6 +6,7 @@ import unittest
 
 import torch
 
+from turbo_llm.cache import PagedKVCache
 from turbo_llm.scheduler import ContinuousBatchScheduler
 
 
@@ -92,6 +93,47 @@ class SchedulerTests(unittest.TestCase):
             self.assertEqual(first_token, 2)
             await stream.aclose()
             self.assertEqual(scheduler.requests_cancelled, 1)
+
+        asyncio.run(run())
+
+    def test_paged_kv_cache_allocates_and_releases_blocks(self):
+        async def run():
+            model = SlowTinyModel()
+            cache = PagedKVCache(
+                num_layers=1,
+                num_blocks=16,
+                num_key_value_heads=1,
+                block_size=2,
+                head_dim=1,
+                device="cpu",
+                dtype=torch.float32,
+            )
+            scheduler = ContinuousBatchScheduler(
+                model,
+                max_batch_size=4,
+                queue_limit=4,
+                batch_window_seconds=0.001,
+                paged_cache=cache,
+            )
+            a = asyncio.create_task(scheduler.submit(
+                torch.tensor([[1, 2, 3]]), max_new_tokens=3, eos_token_id=None
+            ))
+            b = asyncio.create_task(scheduler.submit(
+                torch.tensor([[1, 2]]), max_new_tokens=3, eos_token_id=None
+            ))
+            res_a, res_b = await asyncio.gather(a, b)
+            self.assertEqual(res_a.shape[1], 6)
+            self.assertEqual(res_b.shape[1], 5)
+            self.assertEqual(cache.free_count, 16)
+            self.assertEqual(cache.request_blocks, {})
+
+            stream = scheduler.submit_stream(
+                torch.tensor([[1, 2, 3]]), max_new_tokens=5, eos_token_id=None
+            )
+            _ = await anext(stream)
+            self.assertLess(cache.free_count, 16)
+            await stream.aclose()
+            self.assertEqual(cache.free_count, 16)
 
         asyncio.run(run())
 

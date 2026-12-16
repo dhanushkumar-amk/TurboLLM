@@ -127,6 +127,27 @@ class ServerTests(unittest.TestCase):
             self.assertEqual(fake_scheduler.stream_calls, 1)
             self.assertIn("data: [DONE]", stream.text)
 
+    def test_models_endpoint_and_stop_sequences(self):
+        engine = Engine(TinyModel(), TinyTokenizer(), model_id="meta-llama/Llama-3.2-1B-Instruct")
+        with TestClient(create_app(engine)) as client:
+            models = client.get("/v1/models")
+            self.assertEqual(models.status_code, 200)
+            payload = models.json()
+            self.assertEqual(payload["object"], "list")
+            self.assertEqual(payload["data"][0]["id"], "meta-llama/Llama-3.2-1B-Instruct")
+            self.assertIn("llama", payload["data"][0]["supported_model_types"])
+
+            stopped = client.post("/v1/chat/completions", json={
+                "model": "meta-llama/Llama-3.2-1B-Instruct",
+                "messages": [{"role": "user", "content": "hi"}],
+                "max_tokens": 1,
+                "stop": [" response"],
+            })
+            self.assertEqual(stopped.status_code, 200, stopped.text)
+            choice = stopped.json()["choices"][0]
+            self.assertEqual(choice["message"]["content"], "tiny")
+            self.assertEqual(choice["finish_reason"], "stop")
+
 
 if __name__ == "__main__":
     unittest.main()

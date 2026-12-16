@@ -174,8 +174,8 @@ export default function MethodAndClosing() {
                     >
                       Serve it yourself.
                     </Heading>
-                    <Text color="secondary" className="max-w-[36ch]">
-                      One command to launch an OpenAI-compatible HTTP + SSE server, then test it in the Playground.
+                    <Text color="secondary" className="max-w-[38ch]">
+                      Serve Qwen2.5, Qwen3, Llama, Mistral, Gemma 2, or Phi-3 in one command, then test live in the Playground.
                     </Text>
                     <HStack gap={3} className="pt-2 flex-wrap">
                       <Button

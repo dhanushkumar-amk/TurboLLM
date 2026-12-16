@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 from transformers import AutoTokenizer
 
+from turbo_llm.cache import PagedKVCache
 from turbo_llm.generation import DEFAULT_EOS_TOKEN_IDS, generate, generate_token_stream
 from turbo_llm.model import MODEL_ID, MODEL_REVISION, SUPPORTED_MODEL_TYPES, CausalLMModel, QwenModel
 from turbo_llm.scheduler import ContinuousBatchScheduler
@@ -31,6 +32,7 @@ class Engine:
     queue_limit: int = 16
     admission: asyncio.Semaphore = field(init=False)
     execution: asyncio.Semaphore = field(init=False)
+    paged_cache: PagedKVCache | None = field(init=False, default=None)
     scheduler: ContinuousBatchScheduler | None = field(init=False, default=None)
     active: dict[str, str] = field(default_factory=dict)
     requests_total: int = 0
@@ -56,12 +58,28 @@ class Engine:
         self.execution = asyncio.Semaphore(self.max_concurrent)
         if isinstance(self.model, QwenModel):
             pad_id = getattr(self.tokenizer, "pad_token_id", None) or 151643
+            first_param = next(self.model.parameters())
+            num_kv_heads = int(
+                getattr(self.model.config, "num_key_value_heads", self.model.config.num_attention_heads)
+            )
+            num_blocks = int(os.getenv("TURBOLLM_KV_BLOCKS", "256"))
+            block_size = int(os.getenv("TURBOLLM_KV_BLOCK_SIZE", "16"))
+            self.paged_cache = PagedKVCache(
+                num_layers=int(self.model.config.num_hidden_layers),
+                num_blocks=num_blocks,
+                num_key_value_heads=num_kv_heads,
+                block_size=block_size,
+                head_dim=self.model.spec.head_dim,
+                device=first_param.device,
+                dtype=first_param.dtype,
+            )
             self.scheduler = ContinuousBatchScheduler(
                 self.model,
                 pad_token_id=pad_id,
                 max_batch_size=max(1, min(8, self.max_concurrent + self.queue_limit)),
                 queue_limit=max(1, self.max_concurrent + self.queue_limit),
                 execution_semaphore=self.execution,
+                paged_cache=self.paged_cache,
             )
 
 
@@ -79,6 +97,7 @@ class ChatCompletionRequest(BaseModel):
     top_k: int = Field(default=0, ge=0)
     repetition_penalty: float = Field(default=1.0, gt=0.0, le=2.0)
     seed: int | None = None
+    stop: str | list[str] | None = None
     stream: bool = False
 
 
@@ -171,7 +190,25 @@ def create_app(engine: Engine | None = None) -> FastAPI:
             "completion_tokens_total": current.completion_tokens_total,
             "request_latency_seconds_p50": percentile(0.5),
             "request_latency_seconds_p95": percentile(0.95),
+            "paged_kv_blocks_free": current.paged_cache.free_count if current.paged_cache else None,
+            "paged_kv_blocks_total": current.paged_cache.num_blocks if current.paged_cache else None,
             "cuda_memory_allocated_bytes": torch.cuda.memory_allocated() if torch.cuda.is_available() else None,
+        }
+
+    @app.get("/v1/models")
+    async def list_models():
+        current = app.state.engine
+        active_id = current.model_id if current is not None else os.getenv("TURBOLLM_MODEL", MODEL_ID)
+        return {
+            "object": "list",
+            "data": [
+                {
+                    "id": active_id,
+                    "object": "model",
+                    "owned_by": "turbollm",
+                    "supported_model_types": list(SUPPORTED_MODEL_TYPES),
+                }
+            ],
         }
 
     @app.post("/batch")
@@ -298,10 +335,12 @@ def create_app(engine: Engine | None = None) -> FastAPI:
             text = current.tokenizer.decode(
                 sequences[0, prompt_tokens:], skip_special_tokens=True
             )
+            stop_sequences = _normalize_stop_sequences(request.stop)
+            text, hit_stop = _apply_stop_sequences(text, stop_sequences)
             last_token = int(sequences[0, -1]) if generated_tokens > 0 else None
             finish_reason = (
                 "length"
-                if generated_tokens >= request.max_tokens and last_token not in DEFAULT_EOS_TOKEN_IDS
+                if (not hit_stop and generated_tokens >= request.max_tokens and last_token not in DEFAULT_EOS_TOKEN_IDS)
                 else "stop"
             )
             return {
@@ -334,6 +373,25 @@ def create_app(engine: Engine | None = None) -> FastAPI:
                 current.admission.release()
 
     return app
+
+
+def _normalize_stop_sequences(stop: str | list[str] | None) -> list[str]:
+    if stop is None:
+        return []
+    if isinstance(stop, str):
+        return [stop] if stop else []
+    return [item for item in stop if item]
+
+
+def _apply_stop_sequences(text: str, stop_sequences: list[str]) -> tuple[str, bool]:
+    earliest: int | None = None
+    for seq in stop_sequences:
+        idx = text.find(seq)
+        if idx != -1 and (earliest is None or idx < earliest):
+            earliest = idx
+    if earliest is not None:
+        return text[:earliest], True
+    return text, False
 
 
 async def _admit(engine: Engine) -> bool:
@@ -388,17 +446,22 @@ async def _stream_response(
     tokenizer = engine.tokenizer
     prefix = ""
     generated_ids: list[int] = []
+    stop_sequences = _normalize_stop_sequences(request.stop)
     try:
         async for token_id in _iter_stream_tokens(engine, request, input_ids):
             generated_ids.append(token_id)
             text = tokenizer.decode(generated_ids, skip_special_tokens=True)
-            delta = text[len(prefix):] if text.startswith(prefix) else text
-            prefix = text
-            chunk = {"id": request_id, "object": "chat.completion.chunk",
-                     "created": int(time.time()), "model": engine.model_id,
-                     "choices": [{"index": 0, "delta": {"content": delta},
-                                  "finish_reason": None}]}
-            yield f"data: {json.dumps(chunk, ensure_ascii=False)}\n\n"
+            trimmed, hit_stop = _apply_stop_sequences(text, stop_sequences)
+            delta = trimmed[len(prefix):] if trimmed.startswith(prefix) else trimmed
+            prefix = trimmed
+            if delta:
+                chunk = {"id": request_id, "object": "chat.completion.chunk",
+                         "created": int(time.time()), "model": engine.model_id,
+                         "choices": [{"index": 0, "delta": {"content": delta},
+                                      "finish_reason": None}]}
+                yield f"data: {json.dumps(chunk, ensure_ascii=False)}\n\n"
+            if hit_stop:
+                break
         usage = {"prompt_tokens": int(input_ids.shape[1]),
                  "completion_tokens": len(generated_ids),
                  "total_tokens": int(input_ids.shape[1]) + len(generated_ids)}

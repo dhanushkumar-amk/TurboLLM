@@ -97,12 +97,12 @@ export default function RuntimeSection() {
                         Execute the model
                       </Heading>
                       <Text color="secondary">
-                        Exact Qwen logit parity on CUDA.
+                        Multi-arch decoder with HF parity.
                       </Text>
                     </VStack>
                   </VStack>
 
-                  <Code color="secondary">scripts/verify_model.py</Code>
+                  <Code color="secondary">turbo_llm/model.py</Code>
                 </VStack>
               </CraftedCard>
             </ScrollReveal>
