@@ -46,65 +46,53 @@ def _extract_rope_theta(config) -> float:
     return float(getattr(config, "rope_theta", 10_000.0))
 
 
-def _resolve_arch_spec(config) -> ArchSpec:
-    model_type = str(getattr(config, "model_type", "qwen2")).lower()
-    if model_type not in SUPPORTED_MODEL_TYPES:
-        supported = ", ".join(SUPPORTED_MODEL_TYPES)
-        raise ValueError(f"unsupported model_type '{model_type}'; supported: {supported}")
-
+def _build_standard_spec(
+    config,
+    model_type: str,
+    *,
+    default_attention_bias: bool = False,
+    default_hidden_act: str = "silu",
+    qk_norm: bool = False,
+    norm_unit_offset: bool = False,
+    use_embed_scale: bool = False,
+) -> ArchSpec:
     hidden_size = int(config.hidden_size)
     num_heads = int(config.num_attention_heads)
-    head_dim = int(getattr(config, "head_dim", hidden_size // num_heads))
-    rope_theta = _extract_rope_theta(config)
-    mlp_bias = bool(getattr(config, "mlp_bias", False))
-
-    if model_type == "qwen2":
-        return ArchSpec(
-            model_type=model_type,
-            head_dim=head_dim,
-            rope_theta=rope_theta,
-            attention_bias=bool(getattr(config, "attention_bias", True)),
-            mlp_bias=mlp_bias,
-            hidden_act=str(getattr(config, "hidden_act", "silu")),
-            qk_norm=False,
-            norm_unit_offset=False,
-            embed_scale=None,
-        )
-    if model_type == "qwen3":
-        return ArchSpec(
-            model_type=model_type,
-            head_dim=head_dim,
-            rope_theta=rope_theta,
-            attention_bias=bool(getattr(config, "attention_bias", False)),
-            mlp_bias=mlp_bias,
-            hidden_act=str(getattr(config, "hidden_act", "silu")),
-            qk_norm=True,
-            norm_unit_offset=False,
-            embed_scale=None,
-        )
-    if model_type in ("gemma", "gemma2"):
-        return ArchSpec(
-            model_type=model_type,
-            head_dim=head_dim,
-            rope_theta=rope_theta,
-            attention_bias=bool(getattr(config, "attention_bias", False)),
-            mlp_bias=mlp_bias,
-            hidden_act=str(getattr(config, "hidden_act", "gelu_pytorch_tanh")),
-            qk_norm=False,
-            norm_unit_offset=True,
-            embed_scale=math.sqrt(hidden_size),
-        )
     return ArchSpec(
         model_type=model_type,
-        head_dim=head_dim,
-        rope_theta=rope_theta,
-        attention_bias=bool(getattr(config, "attention_bias", False)),
-        mlp_bias=mlp_bias,
-        hidden_act=str(getattr(config, "hidden_act", "silu")),
-        qk_norm=False,
-        norm_unit_offset=False,
-        embed_scale=None,
+        head_dim=int(getattr(config, "head_dim", hidden_size // num_heads)),
+        rope_theta=_extract_rope_theta(config),
+        attention_bias=bool(getattr(config, "attention_bias", default_attention_bias)),
+        mlp_bias=bool(getattr(config, "mlp_bias", False)),
+        hidden_act=str(getattr(config, "hidden_act", default_hidden_act)),
+        qk_norm=qk_norm,
+        norm_unit_offset=norm_unit_offset,
+        embed_scale=math.sqrt(hidden_size) if use_embed_scale else None,
     )
+
+
+ARCH_REGISTRY: dict[str, object] = {
+    "qwen2": lambda cfg: _build_standard_spec(cfg, "qwen2", default_attention_bias=True),
+    "qwen3": lambda cfg: _build_standard_spec(cfg, "qwen3", qk_norm=True),
+    "llama": lambda cfg: _build_standard_spec(cfg, "llama"),
+    "mistral": lambda cfg: _build_standard_spec(cfg, "mistral"),
+    "gemma": lambda cfg: _build_standard_spec(
+        cfg, "gemma", default_hidden_act="gelu_pytorch_tanh", norm_unit_offset=True, use_embed_scale=True
+    ),
+    "gemma2": lambda cfg: _build_standard_spec(
+        cfg, "gemma2", default_hidden_act="gelu_pytorch_tanh", norm_unit_offset=True, use_embed_scale=True
+    ),
+    "phi3": lambda cfg: _build_standard_spec(cfg, "phi3"),
+}
+
+
+def _resolve_arch_spec(config) -> ArchSpec:
+    model_type = str(getattr(config, "model_type", "qwen2")).lower()
+    builder = ARCH_REGISTRY.get(model_type)
+    if builder is None:
+        supported = ", ".join(SUPPORTED_MODEL_TYPES)
+        raise ValueError(f"unsupported model_type '{model_type}'; supported: {supported}")
+    return builder(config)
 
 
 def _normalize_state_dict(

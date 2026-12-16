@@ -1,6 +1,8 @@
-"""Weight-only INT8 and packed INT4 linear quantization for local VRAM savings."""
+"""Weight-only quantization using OCP Strategy/Registry pattern (INT8 & packed INT4)."""
 
 from __future__ import annotations
+
+from typing import Protocol
 
 import torch
 from torch import nn
@@ -9,8 +11,80 @@ from torch.nn import functional as F
 from turbo_llm.cuda_ext import load_cuda_extension
 
 
+class QuantizationStrategy(Protocol):
+    """Strategy interface for packing and dequantizing linear layer weights."""
+
+    bits: int
+
+    def pack(
+        self, weight: torch.Tensor, group_size: int
+    ) -> tuple[torch.Tensor, torch.Tensor, int]: ...
+
+    def dequantize(
+        self, qweight: torch.Tensor, scales: torch.Tensor, out_features: int, in_features: int, group_size: int, target_dtype: torch.dtype
+    ) -> torch.Tensor: ...
+
+
+class Int8Strategy:
+    bits = 8
+
+    def pack(
+        self, weight: torch.Tensor, group_size: int
+    ) -> tuple[torch.Tensor, torch.Tensor, int]:
+        max_abs = weight.float().abs().amax(dim=1, keepdim=True).clamp_min(1e-8)
+        scales = max_abs / 127.0
+        qweight = torch.clamp(torch.round(weight.float() / scales), -127, 127).to(torch.int8)
+        return qweight, scales.to(weight.dtype), weight.shape[1]
+
+    def dequantize(
+        self, qweight: torch.Tensor, scales: torch.Tensor, out_features: int, in_features: int, group_size: int, target_dtype: torch.dtype
+    ) -> torch.Tensor:
+        return qweight.to(target_dtype) * scales.to(target_dtype)
+
+
+class Int4PackedStrategy:
+    bits = 4
+
+    def pack(
+        self, weight: torch.Tensor, group_size: int
+    ) -> tuple[torch.Tensor, torch.Tensor, int]:
+        out_features, in_features = weight.shape
+        if in_features % 2 != 0:
+            raise ValueError("in_features must be even for packed INT4")
+        resolved_group = min(group_size, in_features)
+        if in_features % resolved_group != 0:
+            resolved_group = in_features
+        grouped = weight.float().view(out_features, -1, resolved_group)
+        max_abs = grouped.abs().amax(dim=2, keepdim=True).clamp_min(1e-8)
+        scales = max_abs / 7.0
+        quantized = torch.clamp(torch.round(grouped / scales), -8, 7).to(torch.int8)
+        unsigned = (quantized + 8).to(torch.uint8).view(out_features, in_features)
+        packed = (unsigned[:, 0::2] & 0x0F) | ((unsigned[:, 1::2] & 0x0F) << 4)
+        return packed, scales.to(weight.dtype), resolved_group
+
+    def dequantize(
+        self, qweight: torch.Tensor, scales: torch.Tensor, out_features: int, in_features: int, group_size: int, target_dtype: torch.dtype
+    ) -> torch.Tensor:
+        unpacked = torch.empty(
+            (out_features, in_features // 2, 2),
+            device=qweight.device,
+            dtype=target_dtype,
+        )
+        unpacked[..., 0] = (qweight & 0x0F).to(target_dtype) - 8.0
+        unpacked[..., 1] = (qweight >> 4).to(target_dtype) - 8.0
+        return (
+            unpacked.view(out_features, -1, group_size) * scales.to(target_dtype)
+        ).view(out_features, in_features)
+
+
+QUANTIZER_REGISTRY: dict[int, QuantizationStrategy] = {
+    8: Int8Strategy(),
+    4: Int4PackedStrategy(),
+}
+
+
 class QuantizedLinear(nn.Module):
-    """Linear layer storing weights in INT8 or packed 4-bit uint8 nibbles."""
+    """Drop-in ``nn.Linear`` replacement backed by a ``QuantizationStrategy``."""
 
     def __init__(
         self,
@@ -23,37 +97,26 @@ class QuantizedLinear(nn.Module):
         dtype: torch.dtype = torch.float16,
     ) -> None:
         super().__init__()
-        if bits not in (4, 8):
-            raise ValueError("bits must be 4 or 8")
-        if bits == 4 and in_features % 2 != 0:
-            raise ValueError("in_features must be even for packed INT4")
+        if bits not in QUANTIZER_REGISTRY:
+            raise ValueError(f"unsupported quantization bits '{bits}'; supported: {tuple(QUANTIZER_REGISTRY)}")
         self.in_features = in_features
         self.out_features = out_features
         self.bits = bits
+        self.strategy = QUANTIZER_REGISTRY[bits]
         self.group_size = min(group_size, in_features) if bits == 4 else in_features
+        if bits == 4 and in_features % self.group_size != 0:
+            self.group_size = in_features
         self.compute_dtype = dtype
 
         if bits == 8:
-            self.register_buffer(
-                "qweight",
-                torch.empty((out_features, in_features), dtype=torch.int8),
-            )
-            self.register_buffer(
-                "scales",
-                torch.empty((out_features, 1), dtype=dtype),
-            )
+            self.register_buffer("qweight", torch.empty((out_features, in_features), dtype=torch.int8))
+            self.register_buffer("scales", torch.empty((out_features, 1), dtype=dtype))
         else:
-            if in_features % self.group_size != 0:
-                self.group_size = in_features
+            if in_features % 2 != 0:
+                raise ValueError("in_features must be even for packed INT4")
             num_groups = in_features // self.group_size
-            self.register_buffer(
-                "qweight",
-                torch.empty((out_features, in_features // 2), dtype=torch.uint8),
-            )
-            self.register_buffer(
-                "scales",
-                torch.empty((out_features, num_groups, 1), dtype=dtype),
-            )
+            self.register_buffer("qweight", torch.empty((out_features, in_features // 2), dtype=torch.uint8))
+            self.register_buffer("scales", torch.empty((out_features, num_groups, 1), dtype=dtype))
 
         if has_bias:
             self.register_buffer("bias", torch.zeros(out_features, dtype=dtype))
@@ -68,49 +131,34 @@ class QuantizedLinear(nn.Module):
         bits: int = 8,
         group_size: int = 128,
     ) -> "QuantizedLinear":
+        if bits not in QUANTIZER_REGISTRY:
+            raise ValueError(f"unsupported quantization bits '{bits}'")
         weight = linear.weight.detach()
-        q = cls(
+        dtype = weight.dtype if weight.dtype in (torch.float16, torch.bfloat16, torch.float32) else torch.float16
+        qweight, scales, resolved_group = QUANTIZER_REGISTRY[bits].pack(weight.to(dtype), group_size)
+        layer = cls(
             linear.in_features,
             linear.out_features,
             bits=bits,
-            group_size=group_size,
+            group_size=resolved_group,
             has_bias=linear.bias is not None,
-            dtype=weight.dtype if weight.dtype in (torch.float16, torch.bfloat16, torch.float32) else torch.float16,
+            dtype=dtype,
         ).to(weight.device)
-
-        if bits == 8:
-            max_abs = weight.float().abs().amax(dim=1, keepdim=True).clamp_min(1e-8)
-            scales = max_abs / 127.0
-            q.qweight.copy_(torch.clamp(torch.round(weight.float() / scales), -127, 127).to(torch.int8))
-            q.scales.copy_(scales.to(q.scales.dtype))
-        else:
-            grouped = weight.float().view(linear.out_features, -1, q.group_size)
-            max_abs = grouped.abs().amax(dim=2, keepdim=True).clamp_min(1e-8)
-            scales = max_abs / 7.0
-            quantized = torch.clamp(torch.round(grouped / scales), -8, 7).to(torch.int8)
-            unsigned = (quantized + 8).to(torch.uint8).view(linear.out_features, linear.in_features)
-            packed = (unsigned[:, 0::2] & 0x0F) | ((unsigned[:, 1::2] & 0x0F) << 4)
-            q.qweight.copy_(packed)
-            q.scales.copy_(scales.to(q.scales.dtype))
-
-        if linear.bias is not None and q.bias is not None:
-            q.bias.copy_(linear.bias.detach().to(q.bias.dtype))
-        return q
+        layer.qweight.copy_(qweight)
+        layer.scales.copy_(scales)
+        if linear.bias is not None and layer.bias is not None:
+            layer.bias.copy_(linear.bias.detach().to(layer.bias.dtype))
+        return layer
 
     def dequantize_weight(self, target_dtype: torch.dtype) -> torch.Tensor:
-        if self.bits == 8:
-            return self.qweight.to(target_dtype) * self.scales.to(target_dtype)
-        unpacked = torch.empty(
-            (self.out_features, self.in_features // 2, 2),
-            device=self.qweight.device,
-            dtype=target_dtype,
+        return self.strategy.dequantize(
+            self.qweight,
+            self.scales,
+            self.out_features,
+            self.in_features,
+            self.group_size,
+            target_dtype,
         )
-        unpacked[..., 0] = (self.qweight & 0x0F).to(target_dtype) - 8.0
-        unpacked[..., 1] = (self.qweight >> 4).to(target_dtype) - 8.0
-        return (
-            unpacked.view(self.out_features, -1, self.group_size)
-            * self.scales.to(target_dtype)
-        ).view(self.out_features, self.in_features)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         if (
@@ -128,9 +176,9 @@ class QuantizedLinear(nn.Module):
 
 
 def quantize_model(model: nn.Module, *, bits: int = 8, group_size: int = 128) -> nn.Module:
-    """Replace decoder block nn.Linear layers with INT8 or packed INT4 QuantizedLinear."""
-    if bits not in (4, 8):
-        raise ValueError("bits must be 4 or 8")
+    """Replace decoder block nn.Linear layers with QuantizedLinear."""
+    if bits not in QUANTIZER_REGISTRY:
+        raise ValueError(f"unsupported quantization bits '{bits}'")
     layers = getattr(getattr(model, "model", None), "layers", None)
     if layers is None:
         raise ValueError("model must expose model.layers for decoder quantization")

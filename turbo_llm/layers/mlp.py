@@ -1,10 +1,18 @@
-"""SwiGLU feed-forward network used by Qwen2."""
+"""Gated feed-forward network with OCP activation registry (SwiGLU / GeGLU)."""
 
 from __future__ import annotations
+
+from collections.abc import Callable
 
 import torch
 from torch import nn
 from torch.nn import functional as F
+
+ACTIVATION_REGISTRY: dict[str, Callable[[torch.Tensor], torch.Tensor]] = {
+    "silu": F.silu,
+    "gelu_pytorch_tanh": lambda x: F.gelu(x, approximate="tanh"),
+    "gelu": F.gelu,
+}
 
 
 class SwiGLU(nn.Module):
@@ -18,17 +26,15 @@ class SwiGLU(nn.Module):
         hidden_act: str = "silu",
     ) -> None:
         super().__init__()
+        if hidden_act not in ACTIVATION_REGISTRY:
+            raise ValueError(
+                f"unsupported hidden_act '{hidden_act}'; supported: {', '.join(ACTIVATION_REGISTRY)}"
+            )
         self.gate_proj = nn.Linear(hidden_size, intermediate_size, bias=bias)
         self.up_proj = nn.Linear(hidden_size, intermediate_size, bias=bias)
         self.down_proj = nn.Linear(intermediate_size, hidden_size, bias=bias)
         self.hidden_act = hidden_act
+        self._act_fn = ACTIVATION_REGISTRY[hidden_act]
 
     def forward(self, hidden_states: torch.Tensor) -> torch.Tensor:
-        gated = self.gate_proj(hidden_states)
-        if self.hidden_act == "gelu_pytorch_tanh":
-            activated = F.gelu(gated, approximate="tanh")
-        elif self.hidden_act == "gelu":
-            activated = F.gelu(gated)
-        else:
-            activated = F.silu(gated)
-        return self.down_proj(activated * self.up_proj(hidden_states))
+        return self.down_proj(self._act_fn(self.gate_proj(hidden_states)) * self.up_proj(hidden_states))
