@@ -47,6 +47,7 @@ class ContinuousBatchScheduler:
         batch_window_seconds: float = 0.005,
         execution_semaphore: asyncio.Semaphore | None = None,
         paged_cache: PagedKVCache | None = None,
+        compile_decode: bool = False,
     ) -> None:
         if min(max_batch_size, queue_limit) <= 0 or batch_window_seconds < 0:
             raise ValueError("batch and queue sizes must be positive; window cannot be negative")
@@ -56,6 +57,8 @@ class ContinuousBatchScheduler:
         self.batch_window_seconds = batch_window_seconds
         self.execution_semaphore = execution_semaphore
         self.paged_cache = paged_cache
+        self.compile_decode = compile_decode
+        self._forward_fn = _maybe_compile_forward(compile_decode)
         self.queue: asyncio.Queue[_Job] = asyncio.Queue(maxsize=queue_limit)
         self._worker_task: asyncio.Task | None = None
         self._worker_lock = asyncio.Lock()
@@ -224,12 +227,12 @@ class ContinuousBatchScheduler:
     async def _forward(self, input_ids, attention_mask=None, position_ids=None, past_key_values=None):
         if self.execution_semaphore is None:
             return await run_in_threadpool(
-                _model_forward, self.model, input_ids, attention_mask,
+                self._forward_fn, self.model, input_ids, attention_mask,
                 position_ids, past_key_values,
             )
         async with self.execution_semaphore:
             return await run_in_threadpool(
-                _model_forward, self.model, input_ids, attention_mask,
+                self._forward_fn, self.model, input_ids, attention_mask,
                 position_ids, past_key_values,
             )
 
@@ -424,3 +427,12 @@ def _model_forward(model, input_ids, attention_mask, position_ids, past_key_valu
         attention_mask=attention_mask,
         position_ids=position_ids,
     )
+
+
+def _maybe_compile_forward(enabled: bool):
+    if not enabled:
+        return _model_forward
+    try:
+        return torch.compile(_model_forward, mode="reduce-overhead", dynamic=True)
+    except Exception:
+        return _model_forward

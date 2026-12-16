@@ -23,6 +23,9 @@ class CliTests(unittest.TestCase):
             "8",
             "--queue-limit",
             "32",
+            "--quantize",
+            "int4",
+            "--compile",
         ])
         self.assertEqual(args.command, "serve")
         self.assertEqual(args.model, "Qwen/Qwen2.5-0.5B-Instruct")
@@ -31,6 +34,8 @@ class CliTests(unittest.TestCase):
         self.assertEqual(args.dtype, "float16")
         self.assertEqual(args.max_concurrent, 8)
         self.assertEqual(args.queue_limit, 32)
+        self.assertEqual(args.quantize, "int4")
+        self.assertTrue(args.compile)
 
     def test_main_invokes_uvicorn_with_configured_env(self):
         with patch("turbo_llm.cli.uvicorn.run") as mock_run:

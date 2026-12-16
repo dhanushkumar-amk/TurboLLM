@@ -20,6 +20,7 @@ from transformers import AutoTokenizer
 from turbo_llm.cache import PagedKVCache
 from turbo_llm.generation import DEFAULT_EOS_TOKEN_IDS, generate, generate_token_stream
 from turbo_llm.model import MODEL_ID, MODEL_REVISION, SUPPORTED_MODEL_TYPES, CausalLMModel, QwenModel
+from turbo_llm.quantize import quantize_model
 from turbo_llm.scheduler import ContinuousBatchScheduler
 
 
@@ -82,6 +83,7 @@ class Engine:
                 queue_limit=max(1, self.max_concurrent + self.queue_limit),
                 execution_semaphore=self.execution,
                 paged_cache=self.paged_cache,
+                compile_decode=os.getenv("TURBOLLM_COMPILE", "0") == "1",
             )
 
 
@@ -146,6 +148,12 @@ def create_app(engine: Engine | None = None) -> FastAPI:
                 device=device,
                 attention_backend="sdpa",
             )
+            quantize_mode = os.getenv("TURBOLLM_QUANTIZE", "none").lower()
+            if quantize_mode in ("int8", "int4"):
+                bits = 8 if quantize_mode == "int8" else 4
+                model = await run_in_threadpool(quantize_model, model, bits=bits)
+                if device.type == "cuda":
+                    torch.cuda.empty_cache()
             tokenizer = await run_in_threadpool(
                 AutoTokenizer.from_pretrained, model_id, revision=revision
             )
@@ -167,6 +175,8 @@ def create_app(engine: Engine | None = None) -> FastAPI:
         return {
             "status": "ok" if current is not None else "loading",
             "model": current.model_id if current is not None else os.getenv("TURBOLLM_MODEL", MODEL_ID),
+            "quantize": os.getenv("TURBOLLM_QUANTIZE", "none"),
+            "compile": os.getenv("TURBOLLM_COMPILE", "0") == "1",
             "supported_model_types": list(SUPPORTED_MODEL_TYPES),
         }
 

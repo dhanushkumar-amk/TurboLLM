@@ -49,6 +49,17 @@ def build_parser() -> argparse.ArgumentParser:
         help="Admission queue depth before HTTP 429 (default: 16)",
     )
     serve.add_argument(
+        "--quantize",
+        choices=("none", "int8", "int4"),
+        default="none",
+        help="Weight-only quantization for decoder blocks (default: none)",
+    )
+    serve.add_argument(
+        "--compile",
+        action="store_true",
+        help="Enable torch.compile on the scheduler forward pass",
+    )
+    serve.add_argument(
         "--log-level",
         default="info",
         choices=("critical", "error", "warning", "info", "debug", "trace"),
@@ -66,6 +77,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         os.environ["TURBOLLM_DTYPE"] = args.dtype
         os.environ["TURBOLLM_MAX_CONCURRENT"] = str(args.max_concurrent)
         os.environ["TURBOLLM_QUEUE_LIMIT"] = str(args.queue_limit)
+        os.environ["TURBOLLM_QUANTIZE"] = args.quantize
+        os.environ["TURBOLLM_COMPILE"] = "1" if args.compile else "0"
         uvicorn.run(
             "turbo_llm.server:app",
             host=args.host,
