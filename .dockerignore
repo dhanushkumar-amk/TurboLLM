@@ -1,0 +1,14 @@
+.git
+.github
+.next
+.venv
+.vercel
+.hallmark
+node_modules
+public
+src
+tests
+benchmarks
+scripts
+*.log
+.env*

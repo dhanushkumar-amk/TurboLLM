@@ -58,25 +58,25 @@ TurboLLM targets one pinned checkpoint—[`Qwen/Qwen2.5-0.5B-Instruct`](https://
 ```text
 TurboLLM/
 ├── turbo_llm/
-│   ├── model.py              # QwenModel, checkpoint loading, pinned config
-│   ├── shapes.py             # ModelShape dimensions & head math
-│   ├── cache.py              # Contiguous KV cache & paged block allocator
-│   ├── generation.py         # Prefill, autoregressive decode, token streaming
-│   ├── sampling.py           # Greedy, temperature, top-k, top-p, repetition penalty
-│   ├── scheduler.py          # Continuous decode batching scheduler
-│   ├── server.py             # FastAPI OpenAI-compatible serving layer
-│   └── layers/               # rms_norm.py, rope.py, attention.py, mlp.py, decoder.py
-├── scripts/                  # Layer verifiers, smoke_server.py, profilers, benchmarks
-├── tests/                    # Unit & API tests (test_core.py, test_scheduler.py, test_server.py)
-├── benchmarks/               # Workload definitions and recorded JSON/CSV/chart outputs
+│   ├── model.py              # Multi-family CausalLMModel (Qwen2/3, Llama, Mistral, Gemma, Phi-3)
+│   ├── quantize.py           # INT8 & packed INT4 weight quantization
+│   ├── cache.py              # PagedKVCache with Automatic Prefix Caching
+│   ├── scheduler.py          # Continuous batching + zero-gather decode + torch.compile
+│   ├── speculative.py        # Lossless draft + target speculative decoding
+│   ├── structured.py         # JSON object mode & OpenAI tool-call parsing
+│   ├── server.py             # FastAPI server (/v1/models, /v1/chat/completions, auth, CORS)
+│   ├── cli.py                # vLLM-style `turbollm serve` entrypoint
+│   ├── csrc/                 # CUDA C++ kernels (kernels.cu, ops.cpp)
+│   └── layers/               # rms_norm, rope, attention (paged_attention), mlp, decoder, triton_ops
+├── docs/                     # architecture.md, PRD.md, plans.md, learning.md, environment.md
+├── scripts/                  # Verifiers, smoke_server.py, profilers, benchmarks
+├── tests/                    # 34 unit & API tests
+├── benchmarks/               # Workload definitions & recorded JSON/CSV outputs
 └── src/
-    ├── app/                  # App Router pages, layout, globals.css
-    ├── components/
-    │   ├── brand/            # site-header.tsx, turbo-logo.tsx
-    │   ├── motion/           # ScrollProgressRail, ParallaxLayer, CraftedCard, CountUpMetric
-    │   └── sections/         # Hero, trace, runtime, pipeline diagram, memory lab, benchmarks
+    ├── app/                  # App Router (/, /playground, /benchmark, /api/engine/*)
+    ├── components/           # brand/, motion/, playground/, sections/
     ├── lib/                  # Shared benchmark types & utilities
-    └── themes/turbollm/      # Compiled Astryx light/dark theme tokens & overrides
+    └── themes/turbollm/      # Astryx light/dark theme tokens
 ```
 
 </details>
@@ -190,7 +190,7 @@ python scripts/smoke_server.py       # Live /health, completion, and SSE stream 
 
 ## Local Benchmarks
 
-Recorded on the development machine documented in [`environment.md`](environment.md) (`AMD Ryzen 7 5800X`, `32 GB RAM`, `NVIDIA GeForce RTX 3050 8 GB`, PyTorch `2.15.0+cu132`, CUDA FP16) from [`benchmarks/results/latest.json`](benchmarks/results/latest.json):
+Recorded on the development machine documented in [`docs/environment.md`](docs/environment.md) (`AMD Ryzen 7 5800X`, `32 GB RAM`, `NVIDIA GeForce RTX 3050 8 GB`, PyTorch `2.15.0+cu132`, CUDA FP16) from [`benchmarks/results/latest.json`](benchmarks/results/latest.json):
 
 | Workload | Concurrency | TTFT p50 | TPOT est. p50 | E2E p50 | Output tok/s | Greedy match |
 |---|---:|---:|---:|---:|---:|---:|
@@ -221,10 +221,11 @@ python scripts/benchmark_serving.py --workload-matrix benchmarks/workloads.json 
 
 | Document | Contents |
 |---|---|
-| [`architecture.md`](architecture.md) | Forward pass, KV-cache tensor layouts, memory formula, and serving behavior |
-| [`PRD.md`](PRD.md) | Project goals, scope, and engineering requirements |
-| [`plans.md`](plans.md) | 50-phase implementation roadmap and milestone status |
-| [`learning.md`](learning.md) | Concept-by-concept inference learning sequence |
+| [`docs/architecture.md`](docs/architecture.md) | Forward pass, KV-cache tensor layouts, memory formula, and serving behavior |
+| [`docs/PRD.md`](docs/PRD.md) | Project goals, scope, and engineering requirements |
+| [`docs/plans.md`](docs/plans.md) | 50-phase implementation roadmap and milestone status |
+| [`docs/learning.md`](docs/learning.md) | Concept-by-concept inference learning sequence |
+| [`docs/environment.md`](docs/environment.md) | Development hardware, CUDA, and runtime environment |
 | [`benchmarks/local-baseline.md`](benchmarks/local-baseline.md) | Eager vs SDPA, reference comparisons, and methodology rules |
 | [`benchmarks/reference-run.md`](benchmarks/reference-run.md) | Baseline Hugging Face reference generation log |
 | [`environment.md`](environment.md) | Local hardware and software environment baseline |
