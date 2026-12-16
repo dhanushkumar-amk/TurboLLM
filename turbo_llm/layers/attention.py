@@ -5,6 +5,8 @@ from __future__ import annotations
 import torch
 from torch import nn
 
+from turbo_llm.cuda_ext import load_cuda_extension
+
 
 def repeat_kv(hidden_states: torch.Tensor, repeats: int) -> torch.Tensor:
     """Repeat KV heads into query-head groups: (B, Hkv, S, D) -> (B, Hq, S, D)."""
@@ -143,6 +145,19 @@ def paged_attention(
     """
     if query.ndim != 4 or query.shape[2] != 1:
         raise ValueError("query must have shape (batch, Hq, 1, D)")
+    if query.is_cuda and query.dtype == torch.float16 and block_table:
+        ext = load_cuda_extension()
+        if ext is not None:
+            max_blocks = max(len(row) for row in block_table)
+            padded_table = [row + [0] * (max_blocks - len(row)) for row in block_table]
+            table_t = torch.tensor(padded_table, dtype=torch.int32, device=query.device)
+            lengths_t = torch.tensor(seq_lengths, dtype=torch.int32, device=query.device)
+            ck = current_kv[0] if current_kv is not None else None
+            cv = current_kv[1] if current_kv is not None else None
+            return ext.paged_attention(
+                query, key_blocks, value_blocks, table_t, lengths_t, ck, cv
+            )
+
     batch, num_q_heads, _, head_dim = query.shape
     num_kv_heads = key_blocks.shape[1]
     block_size = key_blocks.shape[2]

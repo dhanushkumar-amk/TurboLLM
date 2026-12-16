@@ -5,6 +5,8 @@ from __future__ import annotations
 import torch
 from torch import nn
 
+from turbo_llm.cuda_ext import load_cuda_extension
+
 
 def rotate_half(values: torch.Tensor) -> torch.Tensor:
     """Rotate the final dimension by swapping halves and negating the first."""
@@ -52,6 +54,12 @@ class RotaryEmbedding(nn.Module):
         # Keep position/frequency math in FP32, as in the Qwen reference.
         positions = position_ids.to(device=query.device, dtype=torch.float32)
         frequencies = positions.unsqueeze(-1) * self.inv_freq.to(query.device)
+        if query.is_cuda and query.dtype == torch.float16 and key.dtype == torch.float16:
+            ext = load_cuda_extension()
+            if ext is not None:
+                cos_half = frequencies.cos()
+                sin_half = frequencies.sin()
+                return ext.rope(query, cos_half, sin_half), ext.rope(key, cos_half, sin_half)
         embedding = torch.cat((frequencies, frequencies), dim=-1)
         cos = embedding.cos().to(query.dtype).unsqueeze(1)
         sin = embedding.sin().to(query.dtype).unsqueeze(1)

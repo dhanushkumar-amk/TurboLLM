@@ -17,8 +17,11 @@ class CudaExtTests(unittest.TestCase):
         self.assertIn("rms_norm_fp16_kernel", cu_text)
         self.assertIn("int4_gemv_fp16_kernel", cu_text)
         self.assertIn("rope_fp16_kernel", cu_text)
+        self.assertIn("paged_attention_fp16_kernel", cu_text)
         self.assertIn("rms_norm", cpp_text)
         self.assertIn("int4_gemv", cpp_text)
+        self.assertIn("rope", cpp_text)
+        self.assertIn("paged_attention", cpp_text)
 
     def test_loader_gracefully_returns_none_or_extension(self):
         ext = load_cuda_extension()
