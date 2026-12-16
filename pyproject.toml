@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "turbollm"
+version = "0.1.0"
+description = "Educational, OpenAI-compatible PyTorch LLM inference engine with continuous batching and KV cache budgeting."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+  "torch>=2.5",
+  "numpy>=2.0",
+  "transformers>=5.0",
+  "accelerate>=1.0",
+  "safetensors>=0.7",
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.34",
+]
+
+[project.scripts]
+turbollm = "turbo_llm.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["turbo_llm*"]

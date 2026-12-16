@@ -1,5 +1,6 @@
 "use client";
 
+import NextLink from "next/link";
 import { useState } from "react";
 import { motion, useMotionValueEvent, useScroll } from "motion/react";
 import { ArrowUpRight, Menu, X } from "lucide-react";
@@ -10,11 +11,12 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { TurboLogo } from "@/components/brand/turbo-logo";
 
 const NAV_ITEMS = [
-  { href: "#runtime", label: "Engine" },
-  { href: "#pipeline", label: "Pipeline" },
-  { href: "#memory-lab", label: "Memory" },
-  { href: "#benchmark", label: "Benchmarks" },
-  { href: "#method", label: "Method" },
+  { href: "/#runtime", label: "Engine" },
+  { href: "/#pipeline", label: "Pipeline" },
+  { href: "/#memory-lab", label: "Memory" },
+  { href: "/#benchmark", label: "Benchmarks" },
+  { href: "/#method", label: "Method" },
+  { href: "/playground", label: "Playground" },
 ] as const;
 
 export default function SiteHeader() {
@@ -41,9 +43,9 @@ export default function SiteHeader() {
             : "h-14 max-w-[1160px] border-[color:var(--color-border)] bg-[color:var(--color-overlay)] px-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
         }`}
       >
-        <a href="#top" className="inline-flex shrink-0 items-center no-underline">
+        <NextLink href="/" className="inline-flex shrink-0 items-center no-underline">
           <TurboLogo />
-        </a>
+        </NextLink>
 
         <nav
           aria-label="Primary navigation"

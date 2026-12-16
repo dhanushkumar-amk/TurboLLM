@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { ArrowUp, ArrowUpRight, CheckCircle2 } from "lucide-react";
 import { Button } from "@astryxdesign/core/Button";
 import { CodeBlock } from "@astryxdesign/core/CodeBlock";
@@ -7,6 +8,7 @@ import { HStack } from "@astryxdesign/core/HStack";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Link } from "@astryxdesign/core/Link";
 import { List, ListItem } from "@astryxdesign/core/List";
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { CraftedCard, ParallaxLayer, ScrollReveal } from "@/components/motion/motion-primitives";
@@ -39,12 +41,34 @@ const VERIFIERS = [
   },
 ] as const;
 
-const QUICKSTART_CODE = `python -m pip install -r requirements-ml.txt
-python scripts/verify_model.py
-uvicorn turbo_llm.server:app --host 127.0.0.1 --port 8000
-python scripts/benchmark_serving.py`;
+const DEPLOY_SNIPPETS = {
+  cli: {
+    title: "turbollm serve (CLI)",
+    language: "bash",
+    code: `pip install -r requirements-ml.txt && pip install -e .
+turbollm serve Qwen/Qwen2.5-0.5B-Instruct \\
+  --host 0.0.0.0 --port 8000 --max-concurrent 4`,
+  },
+  docker: {
+    title: "Self-host with Docker",
+    language: "bash",
+    code: `docker build -t turbollm .
+docker run --gpus all -p 8000:8000 turbollm \\
+  Qwen/Qwen2.5-0.5B-Instruct --port 8000`,
+  },
+  client: {
+    title: "OpenAI-compatible SSE client",
+    language: "bash",
+    code: `curl -N http://127.0.0.1:8000/v1/chat/completions \\
+  -H "Content-Type: application/json" \\
+  -d '{"model":"Qwen/Qwen2.5-0.5B-Instruct","stream":true,"messages":[{"role":"user","content":"Explain KV cache"}]}'`,
+  },
+} as const;
 
 export default function MethodAndClosing() {
+  const [deployMode, setDeployMode] = useState<string>("cli");
+  const activeSnippet =
+    DEPLOY_SNIPPETS[deployMode as keyof typeof DEPLOY_SNIPPETS] ?? DEPLOY_SNIPPETS.cli;
   return (
     <>
       <section
@@ -141,42 +165,60 @@ export default function MethodAndClosing() {
                       weight="medium"
                       className="font-mono !text-[12px] tracking-wider"
                     >
-                      START EXPLORING
+                      SELF-HOSTING · VLLM-STYLE SERVE
                     </Text>
                     <Heading
                       id="closing-title"
                       level={2}
                       className="turbo-display-gradient !text-[clamp(2.1rem,3.8vw,2.9rem)] !leading-[1.06] !tracking-[-0.04em]"
                     >
-                      Run it locally.
+                      Serve it yourself.
                     </Heading>
-                    <Text color="secondary" className="max-w-[34ch]">
-                      Model, cache, scheduler, and server.
+                    <Text color="secondary" className="max-w-[36ch]">
+                      One command to launch an OpenAI-compatible HTTP + SSE server, then test it in the Playground.
                     </Text>
                     <HStack gap={3} className="pt-2 flex-wrap">
                       <Button
-                        label="Explore TurboLLM on GitHub"
+                        label="Open playground"
                         variant="primary"
+                        size="lg"
+                        href="/playground"
+                        endContent={<ArrowUpRight size={17} />}
+                        className="shadow-[0_0_20px_-4px_rgba(240,54,3,0.4)]"
+                      />
+                      <Button
+                        label="GitHub"
+                        variant="secondary"
                         size="lg"
                         href="https://github.com/dhanushkumar-amk/TurboLLM"
                         target="_blank"
                         rel="noreferrer"
-                        endContent={<ArrowUpRight size={17} />}
-                        className="shadow-[0_0_20px_-4px_rgba(240,54,3,0.4)]"
                       />
                     </HStack>
                   </VStack>
                 </ParallaxLayer>
 
                 <ParallaxLayer offsetY={-12} className="lg:col-span-6">
-                  <CodeBlock
-                    title="Local setup & server"
-                    language="bash"
-                    code={QUICKSTART_CODE}
-                    hasLineNumbers
-                    hasCopyButton
-                    width="100%"
-                  />
+                  <VStack gap={3}>
+                    <SegmentedControl
+                      value={deployMode}
+                      onChange={setDeployMode}
+                      label="Self-hosting mode"
+                      size="sm"
+                    >
+                      <SegmentedControlItem value="cli" label="turbollm serve" />
+                      <SegmentedControlItem value="docker" label="Docker" />
+                      <SegmentedControlItem value="client" label="API curl" />
+                    </SegmentedControl>
+                    <CodeBlock
+                      title={activeSnippet.title}
+                      language={activeSnippet.language}
+                      code={activeSnippet.code}
+                      hasLineNumbers
+                      hasCopyButton
+                      width="100%"
+                    />
+                  </VStack>
                 </ParallaxLayer>
               </article>
             </CraftedCard>

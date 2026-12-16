@@ -97,18 +97,35 @@ def _next_stream_item(iterator):
     return next(iterator, _STREAM_END)
 
 
+def _resolve_dtype(device: torch.device) -> torch.dtype:
+    requested = os.getenv("TURBOLLM_DTYPE", "auto").lower()
+    if requested == "float16":
+        return torch.float16
+    if requested == "bfloat16":
+        return torch.bfloat16
+    if requested == "float32":
+        return torch.float32
+    return torch.float16 if device.type == "cuda" else torch.float32
+
+
 def create_app(engine: Engine | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         if app.state.engine is None:
+            model_id = os.getenv("TURBOLLM_MODEL", MODEL_ID)
             device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-            dtype = torch.float16 if device.type == "cuda" else torch.float32
+            dtype = _resolve_dtype(device)
+            revision = MODEL_REVISION if model_id == MODEL_ID else None
             model = await run_in_threadpool(
-                QwenModel.from_pretrained, dtype=dtype, device=device,
+                QwenModel.from_pretrained,
+                model_id=model_id,
+                revision=revision,
+                dtype=dtype,
+                device=device,
                 attention_backend="sdpa",
             )
             tokenizer = await run_in_threadpool(
-                AutoTokenizer.from_pretrained, MODEL_ID, revision=MODEL_REVISION
+                AutoTokenizer.from_pretrained, model_id, revision=revision
             )
             app.state.engine = Engine(
                 model=model,

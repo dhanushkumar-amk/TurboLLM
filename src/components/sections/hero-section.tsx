@@ -104,12 +104,10 @@ export default function HeroSection() {
                     whileTap={prefersReduced ? undefined : { scale: 0.98 }}
                   >
                     <Button
-                      label="Get the code"
+                      label="Open playground"
                       variant="primary"
                       size="lg"
-                      href="https://github.com/dhanushkumar-amk/TurboLLM"
-                      target="_blank"
-                      rel="noreferrer"
+                      href="/playground"
                       endContent={<ArrowRight size={17} />}
                       className="shadow-[0_0_20px_-4px_rgba(240,54,3,0.45)]"
                     />
@@ -119,10 +117,12 @@ export default function HeroSection() {
                     whileTap={prefersReduced ? undefined : { scale: 0.98 }}
                   >
                     <Button
-                      label="Explore engine"
+                      label="Get the code"
                       variant="secondary"
                       size="lg"
-                      href="#runtime"
+                      href="https://github.com/dhanushkumar-amk/TurboLLM"
+                      target="_blank"
+                      rel="noreferrer"
                     />
                   </motion.span>
                 </HStack>
