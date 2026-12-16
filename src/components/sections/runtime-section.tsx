@@ -2,9 +2,7 @@
 
 import { motion, useReducedMotion } from "motion/react";
 import { Check, Layers3, Radio, Timer } from "lucide-react";
-import { Badge } from "@astryxdesign/core/Badge";
 import { Code } from "@astryxdesign/core/Code";
-import { Divider } from "@astryxdesign/core/Divider";
 import { Grid } from "@astryxdesign/core/Grid";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Heading } from "@astryxdesign/core/Heading";
@@ -23,13 +21,13 @@ export default function RuntimeSection() {
     <section
       id="runtime"
       aria-labelledby="runtime-title"
-      className="relative border-b border-[color:var(--color-border)] py-20 md:py-28"
+      className="relative border-b border-[color:var(--color-border)] py-20 md:py-24"
     >
       <section className="mx-auto max-w-[1200px] px-6 md:px-8">
         <VStack gap={8}>
-          <ParallaxLayer offsetY={12}>
+          <ParallaxLayer offsetY={10}>
             <ScrollReveal>
-              <article className="grid grid-cols-1 items-end gap-6 lg:grid-cols-12">
+              <article className="grid grid-cols-1 items-end gap-4 lg:grid-cols-12">
                 <VStack gap={2} className="lg:col-span-7">
                   <Text
                     size="base"
@@ -42,12 +40,12 @@ export default function RuntimeSection() {
                   <Heading
                     id="runtime-title"
                     level={2}
-                    className="!text-[clamp(2rem,4vw,3.1rem)] !leading-[1.08] !tracking-[-0.035em]"
+                    className="!text-[clamp(2rem,4vw,3rem)] !leading-[1.08] !tracking-[-0.035em]"
                   >
                     Built to inspect.
                   </Heading>
                 </VStack>
-                <Text color="secondary" className="leading-relaxed lg:col-span-5 lg:text-right">
+                <Text color="secondary" className="lg:col-span-5 lg:text-right">
                   Readable PyTorch modules. Zero hidden C++ kernels.
                 </Text>
               </article>
@@ -55,21 +53,18 @@ export default function RuntimeSection() {
           </ParallaxLayer>
 
           <Grid columns={{ minWidth: 290, max: 3 }} gap={5}>
-            <ScrollReveal delay={0} y={24}>
+            <ScrollReveal delay={0} y={20}>
               <CraftedCard enableTilt padding={6}>
                 <VStack gap={5} className="h-full justify-between">
                   <VStack gap={4}>
                     <HStack justify="between" vAlign="center">
-                      <HStack gap={2} vAlign="center">
-                        <Timer size={18} className="text-[color:var(--color-icon-accent)]" />
-                        <Text size="base" color="secondary" className="font-mono !text-[12px]">
-                          01
-                        </Text>
-                      </HStack>
-                      <Badge label="Parity checked" variant="orange" />
+                      <Timer size={18} className="text-[color:var(--color-icon-accent)]" />
+                      <Text size="base" color="secondary" className="font-mono !text-[12px]">
+                        01 · FP32 / FP16
+                      </Text>
                     </HStack>
 
-                    <article className="rounded-[10px] border border-[color:var(--color-border)] bg-[#FAFAFA] p-4">
+                    <article className="rounded-[10px] border border-[color:var(--color-border)] bg-[color:var(--color-background-body)] p-4">
                       <VStack gap={2}>
                         {[
                           { label: "RMSNorm (FP32 accum)", status: "exact" },
@@ -82,7 +77,7 @@ export default function RuntimeSection() {
                             initial={prefersReduced ? false : { opacity: 0.5, x: -4 }}
                             whileInView={{ opacity: 1, x: 0 }}
                             viewport={{ once: true }}
-                            transition={{ delay: 0.1 + i * 0.06, duration: 0.35 }}
+                            transition={{ delay: 0.08 + i * 0.05, duration: 0.3 }}
                             className="flex items-center justify-between border-b border-[color:var(--color-border)] pb-2 last:border-b-0 last:pb-0"
                           >
                             <Text size="base" color="secondary" className="font-mono !text-[12px]">
@@ -109,34 +104,23 @@ export default function RuntimeSection() {
                     </VStack>
                   </VStack>
 
-                  <VStack gap={3}>
-                    <Divider />
-                    <HStack justify="between" vAlign="center">
-                      <Code color="secondary">scripts/verify_model.py</Code>
-                      <Text size="base" color="secondary" className="font-mono !text-[12px]">
-                        FP32 / FP16
-                      </Text>
-                    </HStack>
-                  </VStack>
+                  <Code color="secondary">scripts/verify_model.py</Code>
                 </VStack>
               </CraftedCard>
             </ScrollReveal>
 
-            <ScrollReveal delay={0.08} y={24}>
+            <ScrollReveal delay={0.08} y={20}>
               <CraftedCard enableTilt padding={6}>
                 <VStack gap={5} className="h-full justify-between">
                   <VStack gap={4}>
                     <HStack justify="between" vAlign="center">
-                      <HStack gap={2} vAlign="center">
-                        <Layers3 size={18} className="text-[color:var(--color-icon-accent)]" />
-                        <Text size="base" color="secondary" className="font-mono !text-[12px]">
-                          02
-                        </Text>
-                      </HStack>
-                      <Badge label="Contiguous + Paged" variant="neutral" />
+                      <Layers3 size={18} className="text-[color:var(--color-icon-accent)]" />
+                      <Text size="base" color="secondary" className="font-mono !text-[12px]">
+                        02 · 0.375 GiB @ 32K
+                      </Text>
                     </HStack>
 
-                    <article className="rounded-[10px] border border-[color:var(--color-border)] bg-[#FAFAFA] p-4">
+                    <article className="rounded-[10px] border border-[color:var(--color-border)] bg-[color:var(--color-background-body)] p-4">
                       <VStack gap={2}>
                         <HStack justify="between" vAlign="center">
                           <Text size="base" color="secondary" className="font-mono !text-[12px]">
@@ -154,14 +138,24 @@ export default function RuntimeSection() {
                                 key={idx}
                                 initial={prefersReduced ? false : { opacity: 0.3, scale: 0.9 }}
                                 whileInView={{ opacity: 1, scale: 1 }}
+                                animate={
+                                  kind === "kv" && !prefersReduced
+                                    ? { opacity: [0.75, 1, 0.75] }
+                                    : undefined
+                                }
                                 viewport={{ once: true }}
-                                transition={{ delay: 0.025 * idx, duration: 0.3 }}
+                                transition={{
+                                  delay: 0.025 * idx,
+                                  duration: kind === "kv" ? 2.6 : 0.3,
+                                  repeat: kind === "kv" ? Infinity : 0,
+                                  ease: "easeInOut",
+                                }}
                                 className={`h-4 rounded-[4px] border ${
                                   kind === "weights"
-                                    ? "border-[color:var(--color-border-emphasized)] bg-[#E5E5E5]"
+                                    ? "border-[color:var(--color-border-emphasized)] bg-[color:var(--color-background-muted)]"
                                     : kind === "kv"
-                                      ? "border-[#F03603]/45 bg-[#FFF0EB]"
-                                      : "border-[color:var(--color-border)] bg-white"
+                                      ? "border-[#F03603]/55 bg-[color:var(--color-accent-muted)] shadow-[0_0_8px_rgba(240,54,3,0.25)]"
+                                      : "border-[color:var(--color-border)] bg-[color:var(--color-background-card)]"
                                 }`}
                               />
                             );
@@ -183,34 +177,23 @@ export default function RuntimeSection() {
                     </VStack>
                   </VStack>
 
-                  <VStack gap={3}>
-                    <Divider />
-                    <HStack justify="between" vAlign="center">
-                      <Code color="secondary">turbo_llm/cache.py</Code>
-                      <Text size="base" color="secondary" className="font-mono !text-[12px]">
-                        0.375 GiB @ 32K
-                      </Text>
-                    </HStack>
-                  </VStack>
+                  <Code color="secondary">turbo_llm/cache.py</Code>
                 </VStack>
               </CraftedCard>
             </ScrollReveal>
 
-            <ScrollReveal delay={0.16} y={24}>
+            <ScrollReveal delay={0.16} y={20}>
               <CraftedCard enableTilt padding={6}>
                 <VStack gap={5} className="h-full justify-between">
                   <VStack gap={4}>
                     <HStack justify="between" vAlign="center">
-                      <HStack gap={2} vAlign="center">
-                        <Radio size={18} className="text-[color:var(--color-icon-accent)]" />
-                        <Text size="base" color="secondary" className="font-mono !text-[12px]">
-                          03
-                        </Text>
-                      </HStack>
-                      <Badge label="Continuous batch" variant="neutral" />
+                      <Radio size={18} className="text-[color:var(--color-icon-accent)]" />
+                      <Text size="base" color="secondary" className="font-mono !text-[12px]">
+                        03 · SSE + /batch
+                      </Text>
                     </HStack>
 
-                    <article className="rounded-[10px] border border-[color:var(--color-border)] bg-[#FAFAFA] p-4">
+                    <article className="rounded-[10px] border border-[color:var(--color-border)] bg-[color:var(--color-background-body)] p-4">
                       <VStack gap={3}>
                         {[
                           { id: "R01", state: "decode", pct: 78 },
@@ -221,16 +204,20 @@ export default function RuntimeSection() {
                             <Text size="base" color="secondary" className="w-9 font-mono !text-[12px]">
                               {lane.id}
                             </Text>
-                            <article className="h-2 flex-1 overflow-hidden rounded-full bg-[color:var(--color-track)]">
+                            <article className="relative h-2 flex-1 overflow-hidden rounded-full bg-[color:var(--color-track)]">
                               <motion.span
-                                className="block h-full rounded-full bg-[color:var(--color-accent)]"
-                                initial={prefersReduced ? { width: `${lane.pct}%` } : { width: "12%" }}
-                                whileInView={{ width: `${lane.pct}%` }}
-                                viewport={{ once: true }}
+                                className="block h-full rounded-full bg-[color:var(--color-accent)] shadow-[0_0_10px_rgba(240,54,3,0.55)]"
+                                initial={prefersReduced ? { width: `${lane.pct}%` } : { width: "16%" }}
+                                animate={
+                                  prefersReduced
+                                    ? { width: `${lane.pct}%` }
+                                    : { width: ["18%", `${lane.pct}%`, "92%", `${lane.pct}%`] }
+                                }
                                 transition={{
-                                  duration: 0.85,
-                                  delay: 0.15 + idx * 0.1,
-                                  ease: [0.22, 1, 0.36, 1],
+                                  duration: 3.4,
+                                  repeat: Infinity,
+                                  delay: idx * 0.35,
+                                  ease: "easeInOut",
                                 }}
                               />
                             </article>
@@ -252,15 +239,7 @@ export default function RuntimeSection() {
                     </VStack>
                   </VStack>
 
-                  <VStack gap={3}>
-                    <Divider />
-                    <HStack justify="between" vAlign="center">
-                      <Code color="secondary">turbo_llm/scheduler.py</Code>
-                      <Text size="base" color="secondary" className="font-mono !text-[12px]">
-                        SSE + /batch
-                      </Text>
-                    </HStack>
-                  </VStack>
+                  <Code color="secondary">turbo_llm/scheduler.py</Code>
                 </VStack>
               </CraftedCard>
             </ScrollReveal>

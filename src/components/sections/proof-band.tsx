@@ -15,7 +15,7 @@ export default function ProofBand() {
   return (
     <section
       aria-label="Model architecture baseline"
-      className="border-b border-[color:var(--color-border)] bg-[#FAFAFA]"
+      className="border-b border-[color:var(--color-border)] bg-[color:var(--color-background-surface)]"
     >
       <section className="mx-auto max-w-[1200px] px-6 md:px-8">
         <article className="grid grid-cols-2 divide-y divide-[color:var(--color-border)] sm:grid-cols-4 sm:divide-x sm:divide-y-0">

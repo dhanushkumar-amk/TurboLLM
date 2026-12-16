@@ -126,7 +126,11 @@ export default function MethodAndClosing() {
       <section aria-labelledby="closing-title" className="py-20 md:py-24">
         <section className="mx-auto max-w-[1200px] px-6 md:px-8">
           <ScrollReveal y={26}>
-            <CraftedCard padding={8} elevation="low">
+            <CraftedCard
+              padding={8}
+              elevation="low"
+              className="border-[color:var(--color-border-emphasized)] shadow-[0_0_90px_-34px_rgba(240,54,3,0.3)]"
+            >
               <article className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
                 <ParallaxLayer offsetY={12} className="lg:col-span-6">
                   <VStack gap={4}>
@@ -157,6 +161,7 @@ export default function MethodAndClosing() {
                         target="_blank"
                         rel="noreferrer"
                         endContent={<ArrowUpRight size={17} />}
+                        className="shadow-[0_0_28px_-4px_rgba(240,54,3,0.55)]"
                       />
                     </HStack>
                   </VStack>

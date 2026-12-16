@@ -90,9 +90,9 @@ export default function ForwardPipelineDiagram() {
     <Card
       padding={0}
       elevation="low"
-      className="overflow-hidden rounded-[16px] border border-[color:var(--color-border-emphasized)] bg-[color:var(--color-background-card)] shadow-[0_18px_48px_-24px_rgba(0,0,0,0.08)]"
+      className="overflow-hidden rounded-[16px] border border-[color:var(--color-border-emphasized)] bg-[color:var(--color-background-card)] shadow-[0_0_80px_-28px_rgba(240,54,3,0.28)]"
     >
-      <article className="border-b border-[color:var(--color-border)] bg-[#FAFAFA] px-5 py-4 md:px-7">
+      <article className="border-b border-[color:var(--color-border)] bg-[color:var(--color-background-surface)] px-5 py-4 md:px-7">
         <HStack justify="between" vAlign="center" className="flex-wrap gap-3 pb-3.5">
           <HStack gap={2} vAlign="center" className="flex-wrap">
             {PHASES.map((item) => {
@@ -108,10 +108,10 @@ export default function ForwardPipelineDiagram() {
                   }}
                   className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-mono text-[12px] font-medium transition-colors ${
                     isDone
-                      ? "border-[#16A34A]/35 bg-[#16A34A]/10 text-[#15803D]"
+                      ? "border-[#22C55E]/35 bg-[#22C55E]/12 text-[#4ADE80]"
                       : isActive
-                        ? "border-[#F03603]/45 bg-[#F03603]/10 text-[#F03603]"
-                        : "border-[color:var(--color-border)] bg-white text-[color:var(--color-text-secondary)] hover:border-[color:var(--color-border-emphasized)]"
+                        ? "border-[#F03603]/55 bg-[color:var(--color-accent-muted)] text-[#FF6B42]"
+                        : "border-[color:var(--color-border)] bg-[color:var(--color-background-card)] text-[color:var(--color-text-secondary)] hover:border-[color:var(--color-border-emphasized)]"
                   }`}
                 >
                   {isDone && <Check size={13} strokeWidth={2.5} />}
@@ -132,7 +132,7 @@ export default function ForwardPipelineDiagram() {
             </VStack>
             <span
               aria-hidden="true"
-              className="grid h-9 w-9 place-items-center rounded-[9px] border border-[#F03603]/30 bg-[#FFF5F2] text-[#F03603]"
+              className="grid h-9 w-9 place-items-center rounded-[9px] border border-[#F03603]/35 bg-[color:var(--color-accent-muted)] text-[#F03603]"
             >
               <Cpu size={16} />
             </span>
@@ -145,7 +145,7 @@ export default function ForwardPipelineDiagram() {
           </Text>
           <article className="h-1.5 flex-1 overflow-hidden rounded-full bg-[color:var(--color-track)]">
             <motion.span
-              className="block h-full rounded-full bg-[#F03603]"
+              className="block h-full rounded-full bg-[#F03603] shadow-[0_0_12px_rgba(240,54,3,0.8)]"
               animate={{ width: `${progressPct}%` }}
               transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
             />
@@ -158,7 +158,7 @@ export default function ForwardPipelineDiagram() {
 
       <article className="p-5 md:p-7">
         <article className="grid grid-cols-1 items-center gap-4 lg:grid-cols-[216px_36px_1fr_36px_138px_32px_224px] lg:gap-0">
-          <article className="rounded-[12px] border border-[color:var(--color-border)] bg-[#FAFAFA] p-4">
+          <article className="rounded-[12px] border border-[color:var(--color-border)] bg-[color:var(--color-background-surface)] p-4">
             <VStack gap={3}>
               <Text size="base" color="secondary" className="font-mono !text-[11px] tracking-wide">
                 INPUT QUEUE
@@ -169,13 +169,13 @@ export default function ForwardPipelineDiagram() {
                     key={node.label}
                     className={`flex items-center justify-between gap-2 rounded-[8px] border px-3 py-2.5 font-mono text-[12px] ${
                       node.done
-                        ? "border-[#16A34A]/30 bg-[#16A34A]/8 text-[#15803D]"
-                        : "border-[#F03603]/35 bg-white text-[#111111]"
+                        ? "border-[#22C55E]/30 bg-[#22C55E]/10 text-[#4ADE80]"
+                        : "border-[#F03603]/40 bg-[color:var(--color-background-card)] text-[color:var(--color-text-primary)]"
                     }`}
                   >
                     <span className="truncate">{node.label}</span>
                     {node.done ? (
-                      <Check size={13} className="shrink-0 text-[#16A34A]" />
+                      <Check size={13} className="shrink-0 text-[#4ADE80]" />
                     ) : (
                       <span className="h-2 w-2 shrink-0 rounded-full bg-[#F03603]" />
                     )}
@@ -193,25 +193,29 @@ export default function ForwardPipelineDiagram() {
           >
             <path
               d="M0 105 C18 105, 18 46, 36 46"
-              stroke={phase >= 0 ? "#F03603" : "#D4D4D4"}
+              stroke={phase >= 0 ? "#F03603" : "#3E3634"}
               strokeWidth="1.6"
-              strokeOpacity="0.65"
+              strokeOpacity="0.75"
             />
-            <path
+            <motion.path
               d="M0 130 L36 130"
-              stroke={phase >= 1 ? "#F03603" : "#D4D4D4"}
-              strokeWidth="1.6"
-              strokeOpacity="0.85"
+              stroke={phase >= 1 ? "#F03603" : "#3E3634"}
+              strokeWidth="1.8"
+              strokeDasharray="4 4"
+              animate={
+                !prefersReduced && phase >= 1 ? { strokeDashoffset: [16, 0] } : undefined
+              }
+              transition={{ duration: 1.1, repeat: Infinity, ease: "linear" }}
             />
             <path
               d="M0 155 C18 155, 18 214, 36 214"
-              stroke={phase >= 1 ? "#F03603" : "#D4D4D4"}
+              stroke={phase >= 1 ? "#F03603" : "#3E3634"}
               strokeWidth="1.6"
-              strokeOpacity="0.65"
+              strokeOpacity="0.75"
             />
           </svg>
 
-          <article className="rounded-[12px] border border-[color:var(--color-border)] bg-[#FAFAFA] p-4">
+          <article className="rounded-[12px] border border-[color:var(--color-border)] bg-[color:var(--color-background-surface)] p-4">
             <VStack gap={3}>
               <HStack justify="between" vAlign="center">
                 <Text size="base" color="secondary" className="font-mono !text-[11px] tracking-wide">
@@ -230,9 +234,9 @@ export default function ForwardPipelineDiagram() {
                   return (
                     <article
                       key={worker.id}
-                      className={`rounded-[10px] border bg-white px-4 py-3.5 transition-colors ${
+                      className={`rounded-[10px] border bg-[color:var(--color-background-card)] px-4 py-3.5 transition-all ${
                         isActiveRow
-                          ? "border-[#F03603]/55 shadow-[0_8px_20px_-12px_rgba(240,54,3,0.3)]"
+                          ? "border-[#F03603]/60 shadow-[0_0_28px_-10px_rgba(240,54,3,0.4)]"
                           : "border-[color:var(--color-border)]"
                       }`}
                     >
@@ -242,9 +246,9 @@ export default function ForwardPipelineDiagram() {
                             <span
                               className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border ${
                                 rowDone
-                                  ? "border-[#16A34A] bg-[#16A34A]/10 text-[#16A34A]"
+                                  ? "border-[#22C55E] bg-[#22C55E]/15 text-[#4ADE80]"
                                   : isActiveRow
-                                    ? "border-[#F03603] bg-[#F03603]/10 text-[#F03603]"
+                                    ? "border-[#F03603] bg-[color:var(--color-accent-muted)] text-[#F03603]"
                                     : "border-[color:var(--color-border-emphasized)] text-[color:var(--color-text-secondary)]"
                               }`}
                             >
@@ -273,8 +277,8 @@ export default function ForwardPipelineDiagram() {
                               key={tag}
                               className={`rounded-[5px] border px-2 py-0.5 font-mono text-[11px] ${
                                 isActiveRow
-                                  ? "border-[#F03603]/25 bg-[#FFF5F2] text-[#D12C00]"
-                                  : "border-[color:var(--color-border)] bg-[#FAFAFA] text-[#525252]"
+                                  ? "border-[#F03603]/35 bg-[color:var(--color-accent-muted)] text-[#FF6B42]"
+                                  : "border-[color:var(--color-border)] bg-[color:var(--color-background-surface)] text-[color:var(--color-text-secondary)]"
                               }`}
                             >
                               {tag}
@@ -285,7 +289,7 @@ export default function ForwardPipelineDiagram() {
                         <article className="h-1.5 w-full overflow-hidden rounded-full bg-[color:var(--color-track)]">
                           <motion.span
                             className={`block h-full rounded-full ${
-                              rowDone ? "bg-[#16A34A]" : "bg-[#F03603]"
+                              rowDone ? "bg-[#22C55E]" : "bg-[#F03603]"
                             }`}
                             animate={{ width: `${fillWidth}%` }}
                             transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
@@ -307,21 +311,25 @@ export default function ForwardPipelineDiagram() {
           >
             <path
               d="M0 46 C18 46, 18 124, 36 130"
-              stroke={phase >= 1 ? "#F03603" : "#D4D4D4"}
+              stroke={phase >= 1 ? "#F03603" : "#3E3634"}
               strokeWidth="1.6"
-              strokeOpacity="0.65"
+              strokeOpacity="0.75"
             />
-            <path
+            <motion.path
               d="M0 130 L36 130"
-              stroke={phase >= 1 ? "#F03603" : "#D4D4D4"}
-              strokeWidth="1.6"
-              strokeOpacity="0.85"
+              stroke={phase >= 1 ? "#F03603" : "#3E3634"}
+              strokeWidth="1.8"
+              strokeDasharray="4 4"
+              animate={
+                !prefersReduced && phase >= 1 ? { strokeDashoffset: [16, 0] } : undefined
+              }
+              transition={{ duration: 1.1, repeat: Infinity, ease: "linear" }}
             />
             <path
               d="M0 214 C18 214, 18 136, 36 130"
-              stroke={phase >= 2 ? "#F03603" : "#D4D4D4"}
+              stroke={phase >= 2 ? "#F03603" : "#3E3634"}
               strokeWidth="1.6"
-              strokeOpacity="0.65"
+              strokeOpacity="0.75"
             />
           </svg>
 
@@ -334,8 +342,10 @@ export default function ForwardPipelineDiagram() {
                   : { scale: 1 }
               }
               transition={{ duration: 0.6 }}
-              className={`grid h-14 w-14 rotate-45 place-items-center rounded-[12px] border-2 bg-[#111111] text-white shadow-md ${
-                phase === 2 ? "border-[#F03603]" : "border-[#2E2E2E]"
+              className={`grid h-14 w-14 rotate-45 place-items-center rounded-[12px] border-2 bg-[#161414] text-white transition-shadow ${
+                phase === 2
+                  ? "border-[#F03603] shadow-[0_0_28px_-4px_rgba(240,54,3,0.65)]"
+                  : "border-[#3E3634] shadow-md"
               }`}
             >
               <Layers3 size={20} className="-rotate-45 text-[#F03603]" />
@@ -358,7 +368,7 @@ export default function ForwardPipelineDiagram() {
           >
             <path
               d="M0 30 L27 30 M22 25 L28 30 L22 35"
-              stroke={phase === 2 ? "#F03603" : "#A3A3A3"}
+              stroke={phase === 2 ? "#F03603" : "#706865"}
               strokeWidth="1.6"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -366,10 +376,10 @@ export default function ForwardPipelineDiagram() {
           </svg>
 
           <article
-            className={`rounded-[12px] border p-5 transition-colors ${
+            className={`rounded-[12px] border p-5 transition-all ${
               phase === 2
-                ? "border-[#F03603] bg-[#FFF8F6]"
-                : "border-[color:var(--color-border-emphasized)] bg-[#FAFAFA]"
+                ? "border-[#F03603] bg-[color:var(--color-accent-muted)] shadow-[0_0_36px_-14px_rgba(240,54,3,0.45)]"
+                : "border-[color:var(--color-border-emphasized)] bg-[color:var(--color-background-surface)]"
             }`}
           >
             <VStack gap={3}>
@@ -397,9 +407,12 @@ export default function ForwardPipelineDiagram() {
                     <motion.span
                       key={idx}
                       className={`flex-1 rounded-t-[3px] ${
-                        lit ? "bg-[#F03603]" : "bg-[#E5E5E5]"
+                        lit ? "bg-[#F03603] shadow-[0_0_10px_rgba(240,54,3,0.45)]" : "bg-[color:var(--color-track)]"
                       }`}
-                      animate={{ height: `${height}%` }}
+                      animate={{
+                        height: `${height}%`,
+                        opacity: lit ? 1 : 0.45,
+                      }}
                       transition={{ duration: 0.35, delay: idx * 0.03 }}
                     />
                   );
@@ -414,7 +427,7 @@ export default function ForwardPipelineDiagram() {
         </article>
       </article>
 
-      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[color:var(--color-border)] bg-[#FAFAFA] px-5 py-3.5 md:px-7">
+      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[color:var(--color-border)] bg-[color:var(--color-background-surface)] px-5 py-3.5 md:px-7">
         <HStack gap={2} vAlign="center" className="flex-wrap">
           <Sparkles size={14} className="text-[#F03603]" />
           <Text size="base" weight="semibold" color="accent" className="font-mono !text-[13px]">

@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
+  Area,
+  AreaChart,
   CartesianGrid,
   Line,
   LineChart,
@@ -21,8 +23,8 @@ import { CraftedCard } from "@/components/motion/motion-primitives";
 
 const CHART_COLORS = {
   p50: "#f03603",
-  p95: "#d97706",
-  p99: "#5c5450",
+  p95: "#fb923c",
+  p99: "#d6cfcb",
   main: "#f03603",
 };
 
@@ -132,13 +134,13 @@ function LatencyChart({
             </Text>
           </HStack>
           <HStack gap={1.5} vAlign="center">
-            <span className="h-[3px] w-3 rounded-full bg-[#d97706]" />
+            <span className="h-[3px] w-3 rounded-full bg-[#fb923c]" />
             <Text size="base" color="secondary" className="font-mono !text-[12px]">
               p95
             </Text>
           </HStack>
           <HStack gap={1.5} vAlign="center">
-            <span className="h-[3px] w-3 rounded-full bg-[#5c5450]" />
+            <span className="h-[3px] w-3 rounded-full bg-[#d6cfcb]" />
             <Text size="base" color="secondary" className="font-mono !text-[12px]">
               p99
             </Text>
@@ -186,7 +188,13 @@ function RateChart({
 
         <article className="h-[220px] w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={data} margin={{ top: 10, right: 12, bottom: 2, left: 0 }}>
+            <AreaChart data={data} margin={{ top: 10, right: 12, bottom: 2, left: 0 }}>
+              <defs>
+                <linearGradient id={`grad-${metric}`} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#f03603" stopOpacity={0.35} />
+                  <stop offset="95%" stopColor="#f03603" stopOpacity={0} />
+                </linearGradient>
+              </defs>
               <CartesianGrid stroke="var(--color-border)" vertical={false} />
               <XAxis
                 dataKey="label"
@@ -211,17 +219,19 @@ function RateChart({
                   fontSize: 12,
                 }}
               />
-              <Line
+              <Area
                 type="monotone"
                 dataKey="value"
                 name={title}
                 stroke={CHART_COLORS.main}
-                strokeWidth={2.6}
+                strokeWidth={2.5}
+                fillOpacity={1}
+                fill={`url(#grad-${metric})`}
                 dot={{ r: 4, fill: CHART_COLORS.main }}
                 activeDot={{ r: 6 }}
                 connectNulls
               />
-            </LineChart>
+            </AreaChart>
           </ResponsiveContainer>
         </article>
 
@@ -335,7 +345,7 @@ export default function HomeBenchmarkCharts({ runs }: { runs: Run[] }) {
               <article className="overflow-x-auto">
                 <table className="w-full border-collapse text-left">
                   <thead>
-                    <tr className="border-b border-[color:var(--color-border)] bg-[#FAFAFA]">
+                    <tr className="border-b border-[color:var(--color-border)] bg-[color:var(--color-background-surface)]">
                       <th className="px-5 py-3.5 text-xs font-medium text-[color:var(--color-text-secondary)]">
                         Workload
                       </th>
@@ -360,7 +370,7 @@ export default function HomeBenchmarkCharts({ runs }: { runs: Run[] }) {
                     {runs.map((run) => (
                       <tr
                         key={`${run.workload}-${run.concurrency}`}
-                        className="hover:bg-[#FAFAFA]"
+                        className="hover:bg-[color:var(--color-background-surface)]"
                       >
                         <td className="px-5 py-3.5 font-mono text-xs text-[color:var(--color-text-primary)]">
                           {run.workload}

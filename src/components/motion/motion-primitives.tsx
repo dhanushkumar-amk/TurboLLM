@@ -33,7 +33,30 @@ export function ScrollProgressRail() {
       style={{
         scaleX,
         backgroundColor: "var(--color-accent)",
+        boxShadow: "0 0 12px rgba(240, 54, 3, 0.75)",
       }}
+    />
+  );
+}
+
+export function AmbientGlowBeam({ className = "" }: { className?: string }) {
+  const prefersReduced = useReducedMotion();
+
+  if (prefersReduced) {
+    return (
+      <article
+        aria-hidden="true"
+        className={`turbo-hero-glow pointer-events-none absolute inset-0 ${className}`}
+      />
+    );
+  }
+
+  return (
+    <motion.article
+      aria-hidden="true"
+      className={`turbo-hero-glow pointer-events-none absolute inset-0 ${className}`}
+      animate={{ opacity: [0.65, 1, 0.65], scale: [0.98, 1.04, 0.98] }}
+      transition={{ duration: 7.5, repeat: Infinity, ease: "easeInOut" }}
     />
   );
 }
@@ -89,13 +112,15 @@ export function ParallaxLayer({
 export function ScrollReveal({
   children,
   delay = 0,
-  y = 24,
+  y = 22,
+  blur = true,
   className = "",
   as = "article",
 }: {
   children: ReactNode;
   delay?: number;
   y?: number;
+  blur?: boolean;
   className?: string;
   as?: "article" | "section" | "li";
 }) {
@@ -116,10 +141,18 @@ export function ScrollReveal({
   return (
     <Component
       className={className}
-      initial={{ opacity: 0, y }}
-      whileInView={{ opacity: 1, y: 0 }}
+      initial={{
+        opacity: 0,
+        y,
+        filter: blur ? "blur(6px)" : "blur(0px)",
+      }}
+      whileInView={{
+        opacity: 1,
+        y: 0,
+        filter: "blur(0px)",
+      }}
       viewport={{ once: true, amount: 0.14 }}
-      transition={{ duration: 0.62, delay, ease: EASE_OUT_EXPO }}
+      transition={{ duration: 0.65, delay, ease: EASE_OUT_EXPO }}
     >
       {children}
     </Component>
@@ -160,8 +193,8 @@ export function CraftedCard({
     if (enableTilt && !prefersReduced && event.pointerType === "mouse") {
       const nx = (px / rect.width - 0.5) * 2;
       const ny = (py / rect.height - 0.5) * 2;
-      rotateY.set(nx * 2.4);
-      rotateX.set(-ny * 2.4);
+      rotateY.set(nx * 2.8);
+      rotateX.set(-ny * 2.8);
     }
   };
 
@@ -175,6 +208,8 @@ export function CraftedCard({
       ref={cardRef as React.RefObject<HTMLElement>}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
+      whileHover={enableTilt && !prefersReduced ? { y: -3 } : undefined}
+      transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
       style={
         enableTilt && !prefersReduced
           ? {

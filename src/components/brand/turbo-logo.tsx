@@ -21,7 +21,9 @@ export function TurboLogo({ size = "md" }: { size?: "sm" | "md" }) {
           width="26"
           height="26"
           rx="7"
-          fill="#111111"
+          fill="#1D1A1A"
+          stroke="#3E3634"
+          strokeWidth="1.25"
         />
         <path
           d="M7.5 9.5H16.5L13.5 14H20.5L11.5 21L13.5 15.5H7.5L10.5 9.5Z"

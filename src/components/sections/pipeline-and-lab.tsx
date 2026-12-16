@@ -7,7 +7,6 @@ import { Badge } from "@astryxdesign/core/Badge";
 import { Code } from "@astryxdesign/core/Code";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Heading } from "@astryxdesign/core/Heading";
-import { ProgressBar } from "@astryxdesign/core/ProgressBar";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { Slider } from "@astryxdesign/core/Slider";
 import { Text } from "@astryxdesign/core/Text";
@@ -109,9 +108,12 @@ export default function PipelineAndLab() {
 
             <ScrollReveal y={24}>
               <CraftedCard padding={0} elevation="low">
-                <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[color:var(--color-border)] bg-[#FAFAFA] px-6 py-4">
+                <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[color:var(--color-border)] bg-[color:var(--color-background-surface)] px-6 py-4">
                   <HStack gap={2} vAlign="center" className="flex-wrap">
-                    <Badge label="MODEL ESTIMATE" variant="orange" />
+                    <span
+                      aria-hidden="true"
+                      className="turbo-dot-glow h-2 w-2 rounded-full bg-[color:var(--color-accent)]"
+                    />
                     <Text size="base" weight="medium" className="font-mono !text-[13px]">
                       24L × 2KV × 64D × K/V × FP16 = 12,288 B/tok
                     </Text>
@@ -174,7 +176,7 @@ export default function PipelineAndLab() {
                       </Text>
                     </VStack>
 
-                    <article className="rounded-[12px] border border-[color:var(--color-border)] bg-[#FAFAFA] p-6 md:col-span-6">
+                    <article className="rounded-[12px] border border-[color:var(--color-border)] bg-[color:var(--color-background-body)] p-6 md:col-span-6">
                       <VStack gap={5}>
                         <HStack justify="between" vAlign="center">
                           <HStack gap={2} vAlign="center">
@@ -205,13 +207,27 @@ export default function PipelineAndLab() {
                           </Text>
                         </VStack>
 
-                        <ProgressBar
-                          label="Estimated VRAM utilization including schematic 1.0 GiB weights"
-                          value={Math.round(usedPercent)}
-                          max={100}
-                          hasValueLabel
-                          variant={usedPercent > 85 ? "warning" : "accent"}
-                        />
+                        <VStack gap={2}>
+                          <article className="flex h-3 w-full overflow-hidden rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-track)]">
+                            <span
+                              style={{ width: "12.5%" }}
+                              className="h-full bg-[color:var(--color-text-disabled)]"
+                            />
+                            <motion.span
+                              animate={{ width: `${Math.min(kvPercent, 87.5)}%` }}
+                              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                              className="h-full bg-[#F03603] shadow-[0_0_12px_rgba(240,54,3,0.75)]"
+                            />
+                          </article>
+                          <HStack justify="between" vAlign="center">
+                            <Text size="base" color="secondary" className="font-mono !text-[12px]">
+                              Weights 1.0 GiB + KV {kvPercent.toFixed(1)}%
+                            </Text>
+                            <Text size="base" weight="semibold" className="font-mono !text-[12px]">
+                              {Math.round(usedPercent)}% used
+                            </Text>
+                          </HStack>
+                        </VStack>
 
                         <article className="grid grid-cols-2 gap-4 border-t border-[color:var(--color-border)] pt-4">
                           <VStack gap={0.5}>
@@ -279,7 +295,7 @@ export default function PipelineAndLab() {
                         return (
                           <article
                             key={index}
-                            className="flex items-center gap-3 rounded-[8px] border border-[color:var(--color-border)] bg-[#FAFAFA] px-4 py-2.5"
+                            className="flex items-center gap-3 rounded-[8px] border border-[color:var(--color-border)] bg-[color:var(--color-background-body)] px-4 py-2.5"
                           >
                             <Text size="base" color="secondary" className="w-10 font-mono !text-[12px]">
                               R{String(index + 1).padStart(2, "0")}

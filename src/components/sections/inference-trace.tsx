@@ -15,7 +15,7 @@ type PromptScenario = {
   id: string;
   label: string;
   prompt: string;
-  outputs: [string, string, string, string];
+  tokens: readonly string[][];
 };
 
 const SCENARIOS: readonly PromptScenario[] = [
@@ -23,33 +23,81 @@ const SCENARIOS: readonly PromptScenario[] = [
     id: "kv",
     label: "KV cache",
     prompt: "What does a KV cache do?",
-    outputs: [
-      "Tokenizing prompt into Qwen input IDs…",
-      "A KV cache stores attention",
-      "A KV cache stores attention keys and values across 24 layers",
-      "A KV cache stores attention keys and values so each decode step runs only one new token.",
+    tokens: [
+      ["Tokenizing", "prompt", "into", "Qwen", "IDs…"],
+      ["A", "KV", "cache", "stores", "attention"],
+      ["A", "KV", "cache", "stores", "attention", "keys", "and", "values", "across", "24", "layers"],
+      [
+        "A",
+        "KV",
+        "cache",
+        "stores",
+        "attention",
+        "keys",
+        "and",
+        "values",
+        "so",
+        "each",
+        "decode",
+        "step",
+        "runs",
+        "only",
+        "one",
+        "new",
+        "token.",
+      ],
     ],
   },
   {
     id: "rope",
     label: "RoPE",
     prompt: "How does RoPE encode position?",
-    outputs: [
-      "Computing rotary frequency pairs for 64-dim heads…",
-      "RoPE rotates query and key pairs",
-      "RoPE rotates query and key pairs by token position",
-      "RoPE rotates query and key pairs across 64-dim heads so distance shapes attention directly.",
+    tokens: [
+      ["Computing", "rotary", "pairs", "for", "64-dim", "heads…"],
+      ["RoPE", "rotates", "query", "and", "key", "pairs"],
+      ["RoPE", "rotates", "query", "and", "key", "pairs", "by", "token", "index"],
+      [
+        "RoPE",
+        "rotates",
+        "query",
+        "and",
+        "key",
+        "pairs",
+        "across",
+        "64-dim",
+        "heads",
+        "so",
+        "distance",
+        "shapes",
+        "attention.",
+      ],
     ],
   },
   {
     id: "batch",
     label: "Batching",
     prompt: "Why pad active K/V caches?",
-    outputs: [
-      "Aligning active sequence lengths for batch decode…",
-      "Active requests keep separate caches",
-      "Active requests keep separate caches, then pad at decode",
-      "Active requests pad uneven caches into one batch so new prompts join at token boundaries.",
+    tokens: [
+      ["Aligning", "active", "sequence", "lengths…"],
+      ["Active", "requests", "keep", "separate", "caches"],
+      ["Active", "requests", "pad", "caches", "at", "decode"],
+      [
+        "Active",
+        "requests",
+        "pad",
+        "uneven",
+        "caches",
+        "into",
+        "one",
+        "batch",
+        "so",
+        "new",
+        "prompts",
+        "join",
+        "at",
+        "token",
+        "ticks.",
+      ],
     ],
   },
 ];
@@ -69,6 +117,7 @@ export default function InferenceTrace() {
 
   const scenario = SCENARIOS.find((s) => s.id === scenarioId) ?? SCENARIOS[0];
   const activeStage = STAGES[step];
+  const visibleTokens = scenario.tokens[step];
   const progressPercent = ((step + 1) / STAGES.length) * 100;
 
   useEffect(() => {
@@ -83,13 +132,19 @@ export default function InferenceTrace() {
     <Card
       padding={0}
       elevation="low"
-      className="mx-auto w-full overflow-hidden rounded-[14px] border border-[color:var(--color-border-emphasized)] bg-[color:var(--color-background-card)] shadow-[0_18px_48px_-24px_rgba(0,0,0,0.12)]"
+      className="mx-auto w-full overflow-hidden rounded-[14px] border border-[color:var(--color-border-emphasized)] bg-[color:var(--color-background-card)] shadow-[0_0_85px_-26px_rgba(240,54,3,0.32)]"
     >
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[color:var(--color-border)] bg-[#FAFAFA] px-5 py-3">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[color:var(--color-border)] bg-[color:var(--color-background-surface)] px-5 py-3">
         <HStack gap={2} vAlign="center">
-          <span
+          <motion.span
             aria-hidden="true"
-            className="h-2 w-2 rounded-full bg-[color:var(--color-accent)]"
+            animate={
+              playing && !prefersReduced
+                ? { scale: [1, 1.35, 1], opacity: [0.85, 1, 0.85] }
+                : undefined
+            }
+            transition={{ duration: 1.8, repeat: Infinity, ease: "easeInOut" }}
+            className="turbo-dot-glow h-2 w-2 rounded-full bg-[color:var(--color-accent)]"
           />
           <Text size="sm" weight="medium" className="font-mono">
             Execution trace
@@ -101,7 +156,7 @@ export default function InferenceTrace() {
             value={scenarioId}
             onChange={(value) => {
               setScenarioId(value);
-              setStep(3);
+              setStep(0);
               setPlaying(true);
             }}
             label="Select prompt scenario"
@@ -149,10 +204,10 @@ export default function InferenceTrace() {
                 setPlaying(false);
               }}
               aria-current={isSelected ? "step" : undefined}
-              className={`flex flex-col gap-1 border-b border-r border-[color:var(--color-border)] px-5 py-3.5 text-left transition-colors last:border-r-0 sm:border-b-0 ${
+              className={`relative flex flex-col gap-1 border-b border-r border-[color:var(--color-border)] px-5 py-3.5 text-left transition-colors last:border-r-0 sm:border-b-0 ${
                 isSelected
-                  ? "bg-[#FFF7F5]"
-                  : "bg-[color:var(--color-background-card)] hover:bg-[#FAFAFA]"
+                  ? "bg-[color:var(--color-accent-muted)]"
+                  : "bg-[color:var(--color-background-card)] hover:bg-[color:var(--color-background-muted)]"
               }`}
             >
               <HStack justify="between" vAlign="center" className="w-full">
@@ -183,7 +238,7 @@ export default function InferenceTrace() {
           className="absolute inset-x-0 bottom-0 h-[2px] bg-[color:var(--color-border)]"
         >
           <motion.span
-            className="block h-full bg-[color:var(--color-accent)]"
+            className="block h-full bg-[color:var(--color-accent)] shadow-[0_0_12px_rgba(240,54,3,0.8)]"
             animate={{ width: `${progressPercent}%` }}
             transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
           />
@@ -216,26 +271,74 @@ export default function InferenceTrace() {
               </Text>
             </HStack>
 
-            <motion.p
-              key={`${scenario.id}-${step}`}
-              initial={prefersReduced ? false : { opacity: 0.3, y: 3 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-              className={`min-h-[52px] text-base leading-relaxed ${
-                step === 0
-                  ? "text-[color:var(--color-text-disabled)]"
-                  : "text-[color:var(--color-text-primary)]"
-              }`}
-            >
-              {scenario.outputs[step]}
+            <p className="flex min-h-[60px] flex-wrap content-start items-center gap-x-1.5 gap-y-1.5 text-base leading-relaxed">
+              {visibleTokens.map((word, idx) => {
+                const isLast = idx === visibleTokens.length - 1 && step > 0;
+                return (
+                  <motion.span
+                    key={`${scenario.id}-${step}-${idx}`}
+                    initial={prefersReduced ? false : { opacity: 0, y: 4, filter: "blur(3px)" }}
+                    animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                    transition={{ duration: 0.22, delay: idx * 0.02 }}
+                    className={`rounded-[5px] px-1 py-0.5 transition-colors ${
+                      step === 0
+                        ? "text-[color:var(--color-text-disabled)]"
+                        : isLast
+                          ? "bg-[color:var(--color-accent-muted)] text-[color:var(--color-text-primary)] shadow-[0_0_12px_-2px_rgba(240,54,3,0.45)]"
+                          : "text-[color:var(--color-text-primary)]"
+                    }`}
+                  >
+                    {word}
+                  </motion.span>
+                );
+              })}
               <span
                 aria-hidden="true"
                 className={`turbo-caret ${playing ? "" : "turbo-caret-paused"}`}
               />
-            </motion.p>
+            </p>
           </VStack>
         </article>
       </article>
+
+      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[color:var(--color-border)] bg-[color:var(--color-background-surface)] px-5 py-2.5">
+        <Text size="sm" color="secondary" className="font-mono !text-[12px]">
+          24 decoder layers
+        </Text>
+        <article
+          aria-label="24-layer execution activity"
+          className="flex flex-1 items-center justify-end gap-1 max-w-[340px]"
+        >
+          {Array.from({ length: 24 }, (_, layerIdx) => {
+            const threshold = step === 0 ? 0 : step === 1 ? 24 : step === 2 ? 24 : 24;
+            const active = layerIdx < threshold;
+            return (
+              <motion.span
+                key={layerIdx}
+                className={`h-3 flex-1 rounded-[2px] ${
+                  active
+                    ? "bg-[#F03603]"
+                    : "bg-[color:var(--color-track)]"
+                }`}
+                animate={
+                  active && playing && !prefersReduced
+                    ? {
+                        opacity: [0.35, 1, 0.35],
+                        scaleY: [0.7, 1, 0.7],
+                      }
+                    : { opacity: active ? 0.9 : 0.35, scaleY: 0.75 }
+                }
+                transition={{
+                  duration: 1.2,
+                  repeat: active && playing && !prefersReduced ? Infinity : 0,
+                  delay: layerIdx * 0.04,
+                  ease: "easeInOut",
+                }}
+              />
+            );
+          })}
+        </article>
+      </footer>
     </Card>
   );
 }

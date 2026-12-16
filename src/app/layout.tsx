@@ -35,11 +35,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      data-theme="light"
+      data-theme="dark"
       className={`${spaceGrotesk.variable} ${dmSans.variable} ${ibmPlexMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <Theme theme={themes[defaultThemeSlug]} mode="light">
+        <Theme theme={themes[defaultThemeSlug]} mode="dark">
           {children}
         </Theme>
       </body>
