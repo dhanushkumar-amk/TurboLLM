@@ -151,9 +151,10 @@ export default function InferencePlayground() {
       { role: "user", content: prompt.trim() },
     ];
 
+    const activeModel = status?.health?.model ?? "Qwen/Qwen2.5-0.5B-Instruct";
     const parsedSeed = seedInput.trim() ? Number.parseInt(seedInput.trim(), 10) : null;
     const payload = {
-      model: "Qwen/Qwen2.5-0.5B-Instruct",
+      model: activeModel,
       messages,
       max_tokens: maxTokens,
       temperature,
@@ -319,7 +320,7 @@ export default function InferencePlayground() {
               />
               <Text size="sm" color="secondary" className="font-mono !text-[12px]">
                 {status?.connected
-                  ? `Qwen2.5-0.5B · ${formatMiB(status.metrics?.cuda_memory_allocated_bytes)}`
+                  ? `${(status.health?.model ?? "Qwen2.5-0.5B").split("/").pop()} · ${formatMiB(status.metrics?.cuda_memory_allocated_bytes)}`
                   : "Engine offline · Click to retry"}
               </Text>
             </button>

@@ -18,14 +18,15 @@ from starlette.concurrency import run_in_threadpool
 from transformers import AutoTokenizer
 
 from turbo_llm.generation import DEFAULT_EOS_TOKEN_IDS, generate, generate_token_stream
-from turbo_llm.model import MODEL_ID, MODEL_REVISION, QwenModel
+from turbo_llm.model import MODEL_ID, MODEL_REVISION, SUPPORTED_MODEL_TYPES, CausalLMModel, QwenModel
 from turbo_llm.scheduler import ContinuousBatchScheduler
 
 
 @dataclass
 class Engine:
-    model: QwenModel
+    model: CausalLMModel
     tokenizer: object
+    model_id: str = MODEL_ID
     max_concurrent: int = 1
     queue_limit: int = 16
     admission: asyncio.Semaphore = field(init=False)
@@ -130,6 +131,7 @@ def create_app(engine: Engine | None = None) -> FastAPI:
             app.state.engine = Engine(
                 model=model,
                 tokenizer=tokenizer,
+                model_id=model_id,
                 max_concurrent=int(os.getenv("TURBOLLM_MAX_CONCURRENT", "1")),
                 queue_limit=int(os.getenv("TURBOLLM_QUEUE_LIMIT", "16")),
             )
@@ -141,7 +143,11 @@ def create_app(engine: Engine | None = None) -> FastAPI:
     @app.get("/health")
     async def health():
         current = app.state.engine
-        return {"status": "ok" if current is not None else "loading", "model": MODEL_ID}
+        return {
+            "status": "ok" if current is not None else "loading",
+            "model": current.model_id if current is not None else os.getenv("TURBOLLM_MODEL", MODEL_ID),
+            "supported_model_types": list(SUPPORTED_MODEL_TYPES),
+        }
 
     @app.get("/metrics")
     async def metrics():
@@ -214,7 +220,7 @@ def create_app(engine: Engine | None = None) -> FastAPI:
         current: Engine | None = app.state.engine
         if current is None:
             raise HTTPException(status_code=503, detail="model is loading")
-        if request.model not in (MODEL_ID, "turbo-llm"):
+        if request.model not in (current.model_id, MODEL_ID, "turbo-llm"):
             raise HTTPException(status_code=400, detail=f"unsupported model: {request.model}")
         if not request.messages:
             raise HTTPException(status_code=400, detail="messages must not be empty")
@@ -302,7 +308,7 @@ def create_app(engine: Engine | None = None) -> FastAPI:
                 "id": request_id,
                 "object": "chat.completion",
                 "created": int(time.time()),
-                "model": MODEL_ID,
+                "model": current.model_id,
                 "choices": [{"index": 0, "message": {"role": "assistant", "content": text},
                              "finish_reason": finish_reason}],
                 "usage": {"prompt_tokens": prompt_tokens,
@@ -389,7 +395,7 @@ async def _stream_response(
             delta = text[len(prefix):] if text.startswith(prefix) else text
             prefix = text
             chunk = {"id": request_id, "object": "chat.completion.chunk",
-                     "created": int(time.time()), "model": MODEL_ID,
+                     "created": int(time.time()), "model": engine.model_id,
                      "choices": [{"index": 0, "delta": {"content": delta},
                                   "finish_reason": None}]}
             yield f"data: {json.dumps(chunk, ensure_ascii=False)}\n\n"
