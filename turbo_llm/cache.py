@@ -72,9 +72,14 @@ class PagedKVCache:
     head_dim: int
     device: torch.device | str = "cpu"
     dtype: torch.dtype = torch.float16
+    enable_prefix_cache: bool = False
     free_blocks: list[int] = field(init=False)
     request_blocks: dict[str, list[int]] = field(init=False, default_factory=dict)
     lengths: dict[str, int] = field(init=False, default_factory=dict)
+    block_refcounts: dict[int, int] = field(init=False, default_factory=dict)
+    prefix_index: dict[tuple[int, tuple[int, ...]], int] = field(init=False, default_factory=dict)
+    block_to_prefix_key: dict[int, tuple[int, tuple[int, ...]]] = field(init=False, default_factory=dict)
+    evictable_blocks: list[int] = field(init=False, default_factory=list)
     storage: torch.Tensor = field(init=False)
 
     def __post_init__(self) -> None:
@@ -89,13 +94,68 @@ class PagedKVCache:
 
     @property
     def free_count(self) -> int:
-        return len(self.free_blocks)
+        return len(self.free_blocks) + len(self.evictable_blocks)
+
+    def _allocate_block(self) -> int:
+        if self.free_blocks:
+            block = self.free_blocks.pop()
+        elif self.evictable_blocks:
+            block = self.evictable_blocks.pop(0)
+            old_key = self.block_to_prefix_key.pop(block, None)
+            if old_key is not None:
+                self.prefix_index.pop(old_key, None)
+        else:
+            raise MemoryError("paged KV cache is full")
+        self.block_refcounts[block] = 1
+        return block
 
     def create_request(self, request_id: str) -> None:
         if request_id in self.request_blocks:
             raise ValueError(f"request already exists: {request_id}")
         self.request_blocks[request_id] = []
         self.lengths[request_id] = 0
+
+    def create_request_from_prefix(self, request_id: str, token_ids: list[int]) -> int:
+        """Reuse full cached prefix blocks for ``token_ids``; leaves >=1 suffix token."""
+        self.create_request(request_id)
+        if not self.enable_prefix_cache or len(token_ids) <= self.block_size:
+            return 0
+        max_match_tokens = len(token_ids) - 1
+        num_full_blocks = max_match_tokens // self.block_size
+        prev_block = -1
+        matched = 0
+        for idx in range(num_full_blocks):
+            start = idx * self.block_size
+            chunk = tuple(token_ids[start : start + self.block_size])
+            key = (prev_block, chunk)
+            block = self.prefix_index.get(key)
+            if block is None:
+                break
+            if block in self.evictable_blocks:
+                self.evictable_blocks.remove(block)
+            self.block_refcounts[block] = self.block_refcounts.get(block, 0) + 1
+            self.request_blocks[request_id].append(block)
+            prev_block = block
+            matched += self.block_size
+        self.lengths[request_id] = matched
+        return matched
+
+    def register_prefix_blocks(self, request_id: str, token_ids: list[int]) -> None:
+        """Index any newly completed full blocks of ``request_id`` into the prefix cache."""
+        if not self.enable_prefix_cache or request_id not in self.request_blocks:
+            return
+        blocks = self.request_blocks[request_id]
+        usable_blocks = min(len(blocks), len(token_ids) // self.block_size)
+        prev_block = -1
+        for idx in range(usable_blocks):
+            block = blocks[idx]
+            start = idx * self.block_size
+            chunk = tuple(token_ids[start : start + self.block_size])
+            key = (prev_block, chunk)
+            if key not in self.prefix_index and block not in self.block_to_prefix_key:
+                self.prefix_index[key] = block
+                self.block_to_prefix_key[block] = key
+            prev_block = block
 
     def append(self, request_id: str, keys: torch.Tensor, values: torch.Tensor) -> None:
         """Append one token across all layers; K/V shape is (L, Hkv, D)."""
@@ -107,9 +167,7 @@ class PagedKVCache:
         offset = self.lengths[request_id]
         page_offset = offset % self.block_size
         if page_offset == 0:
-            if not self.free_blocks:
-                raise MemoryError("paged KV cache is full")
-            block = self.free_blocks.pop()
+            block = self._allocate_block()
             self.request_blocks[request_id].append(block)
         block = self.request_blocks[request_id][-1]
         self.storage[:, 0, block, :, page_offset, :].copy_(keys)
@@ -142,5 +200,15 @@ class PagedKVCache:
     def release(self, request_id: str) -> None:
         if request_id not in self.request_blocks:
             return
-        self.free_blocks.extend(self.request_blocks.pop(request_id))
+        blocks = self.request_blocks.pop(request_id)
         del self.lengths[request_id]
+        for block in blocks:
+            refs = self.block_refcounts.get(block, 1) - 1
+            if refs > 0:
+                self.block_refcounts[block] = refs
+            else:
+                self.block_refcounts.pop(block, None)
+                if self.enable_prefix_cache and block in self.block_to_prefix_key:
+                    self.evictable_blocks.append(block)
+                else:
+                    self.free_blocks.append(block)

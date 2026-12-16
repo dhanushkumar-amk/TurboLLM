@@ -235,31 +235,73 @@ class ContinuousBatchScheduler:
 
     async def _prefill(self, jobs: list[_Job]) -> list[_Job]:
         device = next(self.model.parameters()).device
-        max_length = max(job.input_ids.shape[1] for job in jobs)
+        matched_lengths: list[int] = []
+        prompt_lists: list[list[int]] = []
+        for job in jobs:
+            tokens = job.input_ids[0].tolist()
+            prompt_lists.append(tokens)
+            if self.paged_cache is not None:
+                matched_lengths.append(
+                    self.paged_cache.create_request_from_prefix(job.request_id, tokens)
+                )
+            else:
+                matched_lengths.append(0)
+
+        suffixes = [job.input_ids[:, matched:] for job, matched in zip(jobs, matched_lengths)]
+        max_suffix = max(s.shape[1] for s in suffixes)
+        max_prefix = max(matched_lengths)
+
         ids = torch.full(
-            (len(jobs), max_length), self.pad_token_id,
+            (len(jobs), max_suffix), self.pad_token_id,
             dtype=jobs[0].input_ids.dtype, device=device,
         )
-        mask = torch.zeros((len(jobs), max_length), dtype=torch.bool, device=device)
-        for row, job in enumerate(jobs):
-            sequence = job.input_ids[0].to(device)
-            ids[row, max_length - sequence.numel():] = sequence
-            mask[row, max_length - sequence.numel():] = True
-        positions = mask.long().cumsum(-1).sub(1).clamp_min(0)
-        output = await self._forward(ids, mask, positions)
+        mask = torch.zeros((len(jobs), max_prefix + max_suffix), dtype=torch.bool, device=device)
+        positions = torch.zeros((len(jobs), max_suffix), dtype=torch.long, device=device)
+
+        for row, (suffix, matched) in enumerate(zip(suffixes, matched_lengths)):
+            seq_len = suffix.shape[1]
+            pad_suffix = max_suffix - seq_len
+            ids[row, pad_suffix:] = suffix[0].to(device)
+            if matched > 0:
+                mask[row, max_prefix - matched : max_prefix] = True
+            mask[row, max_prefix + pad_suffix :] = True
+            positions[row, pad_suffix:] = torch.arange(
+                matched, matched + seq_len, dtype=torch.long, device=device
+            )
+
+        batched_prefix = None
+        if max_prefix > 0 and self.paged_cache is not None:
+            per_job_prefix = [self.paged_cache.read(job.request_id) for job in jobs]
+            num_layers = per_job_prefix[0][0].shape[0]
+            batched_layers = []
+            for layer_index in range(num_layers):
+                k_rows, v_rows = [], []
+                for idx, matched in enumerate(matched_lengths):
+                    k_pref = per_job_prefix[idx][0][layer_index : layer_index + 1]
+                    v_pref = per_job_prefix[idx][1][layer_index : layer_index + 1]
+                    pad_pref = max_prefix - matched
+                    k_rows.append(torch.nn.functional.pad(k_pref, (0, 0, pad_pref, 0)))
+                    v_rows.append(torch.nn.functional.pad(v_pref, (0, 0, pad_pref, 0)))
+                batched_layers.append((torch.cat(k_rows, dim=0), torch.cat(v_rows, dim=0)))
+            batched_prefix = tuple(batched_layers)
+
+        output = await self._forward(ids, mask, positions, batched_prefix)
         active = []
-        for row, job in enumerate(jobs):
-            pad_count = max_length - job.input_ids.shape[1]
+        for row, (job, suffix, matched, tokens) in enumerate(
+            zip(jobs, suffixes, matched_lengths, prompt_lists)
+        ):
+            suffix_len = suffix.shape[1]
             if self.paged_cache is not None:
                 k_layers = torch.stack(
-                    [key[row, :, pad_count:, :] for key, _ in output.past_key_values], dim=0
+                    [key[row, :, -suffix_len:, :] for key, _ in output.past_key_values], dim=0
                 )
                 v_layers = torch.stack(
-                    [value[row, :, pad_count:, :] for _, value in output.past_key_values], dim=0
+                    [value[row, :, -suffix_len:, :] for _, value in output.past_key_values], dim=0
                 )
-                self.paged_cache.create_request(job.request_id)
                 self.paged_cache.append_sequence(job.request_id, k_layers, v_layers)
+                self.paged_cache.register_prefix_blocks(job.request_id, tokens)
             else:
+                pad_count = max_suffix - suffix_len
                 job.past_key_values = tuple(
                     (key[row:row + 1, :, pad_count:, :].contiguous(),
                      value[row:row + 1, :, pad_count:, :].contiguous())

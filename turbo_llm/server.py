@@ -64,6 +64,7 @@ class Engine:
             )
             num_blocks = int(os.getenv("TURBOLLM_KV_BLOCKS", "256"))
             block_size = int(os.getenv("TURBOLLM_KV_BLOCK_SIZE", "16"))
+            prefix_cache = os.getenv("TURBOLLM_PREFIX_CACHE", "1") != "0"
             self.paged_cache = PagedKVCache(
                 num_layers=int(self.model.config.num_hidden_layers),
                 num_blocks=num_blocks,
@@ -72,6 +73,7 @@ class Engine:
                 head_dim=self.model.spec.head_dim,
                 device=first_param.device,
                 dtype=first_param.dtype,
+                enable_prefix_cache=prefix_cache,
             )
             self.scheduler = ContinuousBatchScheduler(
                 self.model,

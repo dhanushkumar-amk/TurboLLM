@@ -137,6 +137,52 @@ class SchedulerTests(unittest.TestCase):
 
         asyncio.run(run())
 
+    def test_prefix_kv_cache_skips_shared_prompt_prefill(self):
+        class TrackingTinyModel(SlowTinyModel):
+            def __init__(self):
+                super().__init__()
+                self.forward_seq_lengths = []
+
+            def forward(self, input_ids, past_key_values=None, attention_mask=None, position_ids=None):
+                self.forward_seq_lengths.append(input_ids.shape[1])
+                return super().forward(input_ids, past_key_values, attention_mask, position_ids)
+
+        async def run():
+            model = TrackingTinyModel()
+            cache = PagedKVCache(
+                num_layers=1,
+                num_blocks=8,
+                num_key_value_heads=1,
+                block_size=2,
+                head_dim=1,
+                device="cpu",
+                dtype=torch.float32,
+                enable_prefix_cache=True,
+            )
+            scheduler = ContinuousBatchScheduler(
+                model,
+                max_batch_size=4,
+                queue_limit=4,
+                batch_window_seconds=0.001,
+                paged_cache=cache,
+            )
+            res_a = await scheduler.submit(
+                torch.tensor([[10, 20, 30, 40, 50]]), max_new_tokens=2, eos_token_id=None
+            )
+            self.assertEqual(res_a.shape[1], 7)
+            self.assertEqual(model.forward_seq_lengths[0], 5)
+
+            model.forward_seq_lengths.clear()
+            res_b = await scheduler.submit(
+                torch.tensor([[10, 20, 30, 40, 99]]), max_new_tokens=2, eos_token_id=None
+            )
+            self.assertEqual(res_b.shape[1], 7)
+            # 4 prefix tokens reused from PagedKVCache; only 1 suffix token prefilled!
+            self.assertEqual(model.forward_seq_lengths, [1, 1])
+            self.assertEqual(cache.free_count, 8)
+
+        asyncio.run(run())
+
 
 if __name__ == "__main__":
     unittest.main()
