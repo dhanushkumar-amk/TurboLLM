@@ -25,7 +25,7 @@ import TensorField3D from "@/components/motion/tensor-field-3d";
 interface EngineStatus {
   connected: boolean;
   engineUrl: string;
-  health?: { status: string; model: string };
+  health?: { status: string; model: string; quantize?: string; compile?: boolean };
   metrics?: {
     requests_total: number;
     active_requests: number;
@@ -320,7 +320,11 @@ export default function InferencePlayground() {
               />
               <Text size="sm" color="secondary" className="font-mono !text-[12px]">
                 {status?.connected
-                  ? `${(status.health?.model ?? "Qwen2.5-0.5B").split("/").pop()} · ${formatMiB(status.metrics?.cuda_memory_allocated_bytes)}`
+                  ? `${(status.health?.model ?? "Qwen2.5-0.5B").split("/").pop()}${
+                      status.health?.quantize && status.health.quantize !== "none"
+                        ? ` · ${status.health.quantize}`
+                        : ""
+                    } · ${formatMiB(status.metrics?.cuda_memory_allocated_bytes)}`
                   : "Engine offline · Click to retry"}
               </Text>
             </button>

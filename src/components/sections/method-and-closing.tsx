@@ -47,7 +47,7 @@ const DEPLOY_SNIPPETS = {
     language: "bash",
     code: `pip install -r requirements-ml.txt && pip install -e .
 turbollm serve Qwen/Qwen2.5-0.5B-Instruct \\
-  --host 0.0.0.0 --port 8000 --max-concurrent 4`,
+  --quantize int8 --compile --max-concurrent 4`,
   },
   docker: {
     title: "Self-host with Docker",

@@ -58,7 +58,7 @@ export default function RuntimeSection() {
                     <HStack justify="between" vAlign="center">
                       <Timer size={18} className="text-[color:var(--color-text-secondary)]" />
                       <Text size="base" color="secondary" className="font-mono !text-[12px]">
-                        01 · FP32 / FP16
+                        01 · FP16 / INT8 / INT4
                       </Text>
                     </HStack>
 
@@ -97,7 +97,7 @@ export default function RuntimeSection() {
                         Execute the model
                       </Heading>
                       <Text color="secondary">
-                        Multi-arch decoder with HF parity.
+                        Multi-arch decoder with HF parity &amp; quantization.
                       </Text>
                     </VStack>
                   </VStack>
@@ -170,7 +170,7 @@ export default function RuntimeSection() {
                         Own the memory
                       </Heading>
                       <Text color="secondary">
-                        Contiguous caches and paged blocks.
+                        Paged KV blocks and automatic prefix reuse.
                       </Text>
                     </VStack>
                   </VStack>
@@ -187,7 +187,7 @@ export default function RuntimeSection() {
                     <HStack gap={2} vAlign="center">
                       <Radio size={18} className="text-[color:var(--color-text-secondary)]" />
                       <Text size="base" color="secondary" className="font-mono !text-[12px]">
-                        03 · SSE + /batch
+                        03 · SSE + COMPILE
                       </Text>
                     </HStack>
                     <VStack gap={1.5}>
@@ -195,7 +195,7 @@ export default function RuntimeSection() {
                         Serve real requests
                       </Heading>
                       <Text color="secondary">
-                        SSE streams and continuous batching.
+                        Scheduled SSE streams, continuous batching, and compiled decode.
                       </Text>
                     </VStack>
                     <HStack gap={2} className="flex-wrap">
