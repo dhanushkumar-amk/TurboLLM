@@ -56,8 +56,10 @@
   }
 
   .turbo-neutral-controls {
-    --color-accent: #c4bcb8;
-    --color-on-accent: #111010;
+    --color-accent: #c4bcb8 !important;
+    --color-on-accent: #111010 !important;
+    --color-border-accent: #574d4a !important;
+    --color-accent-muted: rgba(255, 255, 255, 0.08) !important;
   }
 
   .turbo-dot-glow {
