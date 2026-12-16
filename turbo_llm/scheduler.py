@@ -11,7 +11,8 @@ import torch
 from starlette.concurrency import run_in_threadpool
 
 from turbo_llm.cache import PagedKVCache
-from turbo_llm.model import CausalLMModel, QwenModel
+from turbo_llm.model import CausalLMModel
+from turbo_llm.protocols import CausalLMProtocol, KVCacheAllocator
 from turbo_llm.sampling import sample_next_token
 from turbo_llm.generation import DEFAULT_EOS_TOKEN_IDS
 
@@ -39,14 +40,14 @@ class ContinuousBatchScheduler:
 
     def __init__(
         self,
-        model: QwenModel,
+        model: CausalLMProtocol,
         *,
         pad_token_id: int = 151643,
         max_batch_size: int = 8,
         queue_limit: int = 32,
         batch_window_seconds: float = 0.005,
         execution_semaphore: asyncio.Semaphore | None = None,
-        paged_cache: PagedKVCache | None = None,
+        paged_cache: KVCacheAllocator | None = None,
         compile_decode: bool = False,
     ) -> None:
         if min(max_batch_size, queue_limit) <= 0 or batch_window_seconds < 0:

@@ -8,7 +8,7 @@ from collections.abc import Sequence
 
 import torch
 
-from turbo_llm.model import QwenModel
+from turbo_llm.protocols import CausalLMProtocol
 from turbo_llm.sampling import sample_next_token
 
 
@@ -36,7 +36,7 @@ class GenerationResult:
 
 @torch.inference_mode()
 def generate_token_stream(
-    model: QwenModel,
+    model: CausalLMProtocol,
     input_ids: torch.Tensor,
     *,
     max_new_tokens: int = 64,
@@ -82,7 +82,7 @@ def generate_token_stream(
 
 @torch.inference_mode()
 def generate(
-    model: QwenModel,
+    model: CausalLMProtocol,
     input_ids: torch.Tensor,
     *,
     max_new_tokens: int = 64,
