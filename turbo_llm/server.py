@@ -65,6 +65,7 @@ def create_app(engine: Engine | None = None) -> FastAPI:
 
     @app.middleware("http")
     async def api_key_guard(request: Request, call_next):
+        # Protect inference endpoints when TURBOLLM_API_KEY is set, while keeping /health public for probes.
         expected_key = os.getenv("TURBOLLM_API_KEY", "").strip()
         if expected_key and request.url.path not in ("/health", "/docs", "/openapi.json"):
             auth = request.headers.get("authorization", "")

@@ -120,6 +120,7 @@ class PagedKVCache:
         self.create_request(request_id)
         if not self.enable_prefix_cache or len(token_ids) <= self.block_size:
             return 0
+        # Leave at least one suffix token so prefill still computes next-token logits.
         max_match_tokens = len(token_ids) - 1
         num_full_blocks = max_match_tokens // self.block_size
         prev_block = -1
@@ -208,6 +209,7 @@ class PagedKVCache:
                 self.block_refcounts[block] = refs
             else:
                 self.block_refcounts.pop(block, None)
+                # Keep unreferenced prefix blocks in LRU evictable_blocks so future prompts can reuse them.
                 if self.enable_prefix_cache and block in self.block_to_prefix_key:
                     self.evictable_blocks.append(block)
                 else:

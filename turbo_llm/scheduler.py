@@ -252,6 +252,7 @@ class ContinuousBatchScheduler:
             tokens = job.input_ids[0].tolist()
             prompt_lists.append(tokens)
             if self.paged_cache is not None:
+                # Re-use full cached prefix blocks when available; only forward the uncached suffix.
                 matched_lengths.append(
                     self.paged_cache.create_request_from_prefix(job.request_id, tokens)
                 )
@@ -336,6 +337,8 @@ class ContinuousBatchScheduler:
             return []
         device = next(self.model.parameters()).device
         if self.paged_cache is not None and isinstance(self.model, CausalLMModel):
+            # Zero-gather decode: pass physical block tables directly into CausalLMModel/DecoderLayer
+            # instead of gathering/padding contiguous KV tensors on every step.
             request_ids = [job.request_id for job in jobs]
             cache_lengths = [self.paged_cache.lengths[rid] for rid in request_ids]
             positions = torch.tensor(

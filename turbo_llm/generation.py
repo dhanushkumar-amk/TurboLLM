@@ -58,6 +58,7 @@ def generate_token_stream(
     if seed is not None:
         generator = torch.Generator(device=input_ids.device).manual_seed(seed)
     sequences = input_ids
+    # Prefill processes the full prompt once to populate the initial KV cache.
     output = model(input_ids)
     cache = output.past_key_values
     logits = output.logits[:, -1, :]
@@ -76,6 +77,7 @@ def generate_token_stream(
         if eos_ids is not None and bool(torch.isin(token, eos_ids).all()):
             break
         sequences = torch.cat((sequences, token), dim=1)
+        # Decode feeds only the newest token plus the accumulated KV cache.
         output = model(token, cache)
         cache, logits = output.past_key_values, output.logits[:, -1, :]
 
@@ -109,6 +111,7 @@ def generate(
     if max_new_tokens == 0:
         return GenerationResult(result, input_ids.shape[1], 0, 0.0)
 
+    # Prefill the prompt once; use_cache=False is useful for parity/ablation checks.
     output = model(input_ids)
     cache = output.past_key_values if use_cache else None
     logits = output.logits[:, -1, :]
