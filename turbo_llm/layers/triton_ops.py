@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import torch
 
+from turbo_llm.cuda_ext import load_cuda_extension
+
 try:
     import triton
     import triton.language as tl
@@ -53,6 +55,10 @@ def rmsnorm_forward(
     unit_offset: bool = False,
 ) -> torch.Tensor:
     """Use fused Triton RMSNorm on CUDA when Triton is installed, else PyTorch."""
+    if hidden_states.is_cuda and hidden_states.dtype == torch.float16:
+        ext = load_cuda_extension()
+        if ext is not None:
+            return ext.rms_norm(hidden_states, weight, eps, unit_offset)
     if triton_available() and hidden_states.is_cuda and hidden_states.shape[-1] <= 8192:
         orig_shape = hidden_states.shape
         x_2d = hidden_states.contiguous().view(-1, orig_shape[-1])

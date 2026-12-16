@@ -23,3 +23,6 @@ turbollm = "turbo_llm.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["turbo_llm*"]
+
+[tool.setuptools.package-data]
+turbo_llm = ["csrc/*.cu", "csrc/*.cpp"]

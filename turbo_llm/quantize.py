@@ -6,6 +6,8 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
+from turbo_llm.cuda_ext import load_cuda_extension
+
 
 class QuantizedLinear(nn.Module):
     """Linear layer storing weights in INT8 or packed 4-bit uint8 nibbles."""
@@ -98,16 +100,28 @@ class QuantizedLinear(nn.Module):
     def dequantize_weight(self, target_dtype: torch.dtype) -> torch.Tensor:
         if self.bits == 8:
             return self.qweight.to(target_dtype) * self.scales.to(target_dtype)
-        low = (self.qweight & 0x0F).to(torch.int8) - 8
-        high = ((self.qweight >> 4) & 0x0F).to(torch.int8) - 8
-        unpacked = torch.stack((low, high), dim=-1).view(
-            self.out_features, -1, self.group_size
+        unpacked = torch.empty(
+            (self.out_features, self.in_features // 2, 2),
+            device=self.qweight.device,
+            dtype=target_dtype,
         )
-        return (unpacked.to(target_dtype) * self.scales.to(target_dtype)).view(
-            self.out_features, self.in_features
-        )
+        unpacked[..., 0] = (self.qweight & 0x0F).to(target_dtype) - 8.0
+        unpacked[..., 1] = (self.qweight >> 4).to(target_dtype) - 8.0
+        return (
+            unpacked.view(self.out_features, -1, self.group_size)
+            * self.scales.to(target_dtype)
+        ).view(self.out_features, self.in_features)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        if (
+            self.bits == 4
+            and x.is_cuda
+            and x.dtype == torch.float16
+            and x.numel() == self.in_features
+        ):
+            ext = load_cuda_extension()
+            if ext is not None:
+                return ext.int4_gemv(x, self.qweight, self.scales, self.bias, self.group_size)
         weight = self.dequantize_weight(x.dtype)
         bias = self.bias.to(x.dtype) if self.bias is not None else None
         return F.linear(x, weight, bias)
