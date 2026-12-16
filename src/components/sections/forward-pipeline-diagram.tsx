@@ -55,17 +55,17 @@ const OUTPUT_BARS = [28, 42, 35, 58, 49, 76, 62, 88, 70, 94] as const;
 const TELEMETRY_NOTES = [
   {
     title: "Tokenizer & Embedding",
-    detail: "Maps messages into (B, S, 896) vectors · 151,936 tied vocabulary",
+    detail: "Maps tokens to (B, S, 896)",
     file: "turbo_llm/model.py",
   },
   {
     title: "24× Transformer Decoder",
-    detail: "Runs RMSNorm -> RoPE -> 14:2 GQA -> SwiGLU across 24 layers",
+    detail: "RMSNorm · RoPE · GQA 14:2 · SwiGLU",
     file: "turbo_llm/layers/decoder.py",
   },
   {
-    title: "KV Cache & Next-Token Decode",
-    detail: "Retains (24, 2, B, S, 64) K/V states · 12 KB/token FP16",
+    title: "KV Cache & Decode",
+    detail: "(24, 2, B, S, 64) · 12 KB/token",
     file: "turbo_llm/cache.py",
   },
 ] as const;
@@ -90,7 +90,7 @@ export default function ForwardPipelineDiagram() {
     <Card
       padding={0}
       elevation="low"
-      className="overflow-hidden rounded-[16px] border border-[color:var(--color-border-emphasized)] bg-[color:var(--color-background-card)] shadow-[0_0_80px_-28px_rgba(240,54,3,0.28)]"
+      className="overflow-hidden rounded-[16px] border border-[color:var(--color-border-emphasized)] bg-[color:var(--color-background-card)] shadow-[inset_0_1px_0_rgba(255,255,255,0.07),0_28px_70px_-30px_rgba(0,0,0,0.85)]"
     >
       <article className="border-b border-[color:var(--color-border)] bg-[color:var(--color-background-surface)] px-5 py-4 md:px-7">
         <HStack justify="between" vAlign="center" className="flex-wrap gap-3 pb-3.5">
@@ -236,7 +236,7 @@ export default function ForwardPipelineDiagram() {
                       key={worker.id}
                       className={`rounded-[10px] border bg-[color:var(--color-background-card)] px-4 py-3.5 transition-all ${
                         isActiveRow
-                          ? "border-[#F03603]/60 shadow-[0_0_28px_-10px_rgba(240,54,3,0.4)]"
+                          ? "border-[color:var(--color-border-emphasized)]"
                           : "border-[color:var(--color-border)]"
                       }`}
                     >
@@ -378,7 +378,7 @@ export default function ForwardPipelineDiagram() {
           <article
             className={`rounded-[12px] border p-5 transition-all ${
               phase === 2
-                ? "border-[#F03603] bg-[color:var(--color-accent-muted)] shadow-[0_0_36px_-14px_rgba(240,54,3,0.45)]"
+                ? "border-[color:var(--color-border-emphasized)] bg-[color:var(--color-background-muted)]"
                 : "border-[color:var(--color-border-emphasized)] bg-[color:var(--color-background-surface)]"
             }`}
           >

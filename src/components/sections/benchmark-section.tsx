@@ -66,7 +66,7 @@ export default function BenchmarkSection({
                   </Heading>
                 </VStack>
                 <Text color="secondary" className="leading-relaxed lg:col-span-5 lg:text-right">
-                  Real endpoint metrics from <Code>latest.json</Code>.
+                  RTX 3050 · <Code>latest.json</Code>
                 </Text>
               </article>
             </ScrollReveal>
@@ -154,8 +154,7 @@ export default function BenchmarkSection({
               </ScrollReveal>
 
               <Text size="base" color="secondary" className="!text-[13px]">
-                Preliminary local run · 3 requests per workload · TPOT estimated from streamed
-                output.
+                Preliminary sample · 3 requests/level · TPOT estimated.
               </Text>
             </>
           ) : (

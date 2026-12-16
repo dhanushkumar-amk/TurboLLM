@@ -132,7 +132,7 @@ export default function InferenceTrace() {
     <Card
       padding={0}
       elevation="low"
-      className="mx-auto w-full overflow-hidden rounded-[14px] border border-[color:var(--color-border-emphasized)] bg-[color:var(--color-background-card)] shadow-[0_0_85px_-26px_rgba(240,54,3,0.32)]"
+      className="mx-auto w-full overflow-hidden rounded-[14px] border border-[color:var(--color-border-emphasized)] bg-[color:var(--color-background-card)] shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_32px_90px_-32px_rgba(0,0,0,0.9)]"
     >
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[color:var(--color-border)] bg-[color:var(--color-background-surface)] px-5 py-3">
         <HStack gap={2} vAlign="center">
@@ -206,8 +206,8 @@ export default function InferenceTrace() {
               aria-current={isSelected ? "step" : undefined}
               className={`relative flex flex-col gap-1 border-b border-r border-[color:var(--color-border)] px-5 py-3.5 text-left transition-colors last:border-r-0 sm:border-b-0 ${
                 isSelected
-                  ? "bg-[color:var(--color-accent-muted)]"
-                  : "bg-[color:var(--color-background-card)] hover:bg-[color:var(--color-background-muted)]"
+                  ? "bg-[color:var(--color-background-muted)]"
+                  : "bg-[color:var(--color-background-card)] hover:bg-[color:var(--color-background-surface)]"
               }`}
             >
               <HStack justify="between" vAlign="center" className="w-full">
@@ -238,7 +238,7 @@ export default function InferenceTrace() {
           className="absolute inset-x-0 bottom-0 h-[2px] bg-[color:var(--color-border)]"
         >
           <motion.span
-            className="block h-full bg-[color:var(--color-accent)] shadow-[0_0_12px_rgba(240,54,3,0.8)]"
+            className="block h-full bg-[color:var(--color-accent)]"
             animate={{ width: `${progressPercent}%` }}
             transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
           />
@@ -266,7 +266,7 @@ export default function InferenceTrace() {
               <Text size="sm" color="secondary" className="font-mono">
                 Output
               </Text>
-              <Text size="sm" color="accent" className="font-mono">
+              <Text size="sm" color="secondary" className="font-mono">
                 {activeStage.name} · {activeStage.metric}
               </Text>
             </HStack>
@@ -284,7 +284,7 @@ export default function InferenceTrace() {
                       step === 0
                         ? "text-[color:var(--color-text-disabled)]"
                         : isLast
-                          ? "bg-[color:var(--color-accent-muted)] text-[color:var(--color-text-primary)] shadow-[0_0_12px_-2px_rgba(240,54,3,0.45)]"
+                          ? "bg-[color:var(--color-background-muted)] text-[color:var(--color-text-primary)]"
                           : "text-[color:var(--color-text-primary)]"
                     }`}
                   >
@@ -317,7 +317,7 @@ export default function InferenceTrace() {
                 key={layerIdx}
                 className={`h-3 flex-1 rounded-[2px] ${
                   active
-                    ? "bg-[#F03603]"
+                    ? "bg-[color:var(--color-text-secondary)]"
                     : "bg-[color:var(--color-track)]"
                 }`}
                 animate={

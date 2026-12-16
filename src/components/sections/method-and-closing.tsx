@@ -73,7 +73,7 @@ export default function MethodAndClosing() {
                     Verified step by step.
                   </Heading>
                   <Text color="secondary" className="leading-relaxed">
-                    Every layer is checked against Hugging Face before benchmarking.
+                    Checked against Hugging Face.
                   </Text>
                   <HStack gap={3} className="pt-2">
                     <Button
@@ -129,7 +129,7 @@ export default function MethodAndClosing() {
             <CraftedCard
               padding={8}
               elevation="low"
-              className="border-[color:var(--color-border-emphasized)] shadow-[0_0_90px_-34px_rgba(240,54,3,0.3)]"
+              className="border-[color:var(--color-border-emphasized)]"
             >
               <article className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
                 <ParallaxLayer offsetY={12} className="lg:col-span-6">
@@ -149,8 +149,8 @@ export default function MethodAndClosing() {
                     >
                       Run it locally.
                     </Heading>
-                    <Text color="secondary" className="max-w-[38ch]">
-                      Model, KV cache, scheduler, and FastAPI server in one small repo.
+                    <Text color="secondary" className="max-w-[34ch]">
+                      Model, cache, scheduler, and server.
                     </Text>
                     <HStack gap={3} className="pt-2 flex-wrap">
                       <Button

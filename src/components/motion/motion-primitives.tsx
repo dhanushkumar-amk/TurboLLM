@@ -33,7 +33,6 @@ export function ScrollProgressRail() {
       style={{
         scaleX,
         backgroundColor: "var(--color-accent)",
-        boxShadow: "0 0 12px rgba(240, 54, 3, 0.75)",
       }}
     />
   );
@@ -55,9 +54,71 @@ export function AmbientGlowBeam({ className = "" }: { className?: string }) {
     <motion.article
       aria-hidden="true"
       className={`turbo-hero-glow pointer-events-none absolute inset-0 ${className}`}
-      animate={{ opacity: [0.65, 1, 0.65], scale: [0.98, 1.04, 0.98] }}
-      transition={{ duration: 7.5, repeat: Infinity, ease: "easeInOut" }}
+      animate={{ opacity: [0.45, 0.72, 0.45], scale: [0.98, 1.03, 0.98] }}
+      transition={{ duration: 8, repeat: Infinity, ease: "easeInOut" }}
     />
+  );
+}
+
+export function PerspectiveStage3D({
+  children,
+  className = "",
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const prefersReduced = useReducedMotion();
+  const { scrollYProgress } = useScroll({
+    target: ref,
+    offset: ["start end", "end start"],
+  });
+  const smoothScroll = useSpring(scrollYProgress, {
+    stiffness: 100,
+    damping: 26,
+    mass: 0.4,
+  });
+
+  const scrollRotateX = useTransform(smoothScroll, [0, 0.45, 1], [8, 0, -5]);
+  const scrollY = useTransform(smoothScroll, [0, 1], [24, -28]);
+  const scrollScale = useTransform(smoothScroll, [0, 0.45, 1], [0.96, 1, 0.98]);
+
+  const pointerRotateX = useMotionValue(0);
+  const pointerRotateY = useMotionValue(0);
+  const smoothPointerX = useSpring(pointerRotateX, { stiffness: 160, damping: 24 });
+  const smoothPointerY = useSpring(pointerRotateY, { stiffness: 160, damping: 24 });
+
+  if (prefersReduced) {
+    return <section className={className}>{children}</section>;
+  }
+
+  return (
+    <motion.section
+      ref={ref as React.RefObject<HTMLElement>}
+      onPointerMove={(e) => {
+        const el = ref.current;
+        if (!el || e.pointerType !== "mouse") return;
+        const rect = el.getBoundingClientRect();
+        const nx = (e.clientX - rect.left) / rect.width - 0.5;
+        const ny = (e.clientY - rect.top) / rect.height - 0.5;
+        pointerRotateY.set(nx * 3.5);
+        pointerRotateX.set(-ny * 2.5);
+      }}
+      onPointerLeave={() => {
+        pointerRotateX.set(0);
+        pointerRotateY.set(0);
+      }}
+      style={{
+        transformPerspective: 1300,
+        rotateX: scrollRotateX,
+        rotateY: smoothPointerY,
+        y: scrollY,
+        scale: scrollScale,
+      }}
+      className={className}
+    >
+      <motion.article style={{ rotateX: smoothPointerX }}>{children}</motion.article>
+    </motion.section>
   );
 }
 
@@ -144,15 +205,18 @@ export function ScrollReveal({
       initial={{
         opacity: 0,
         y,
+        rotateX: 4,
         filter: blur ? "blur(6px)" : "blur(0px)",
       }}
       whileInView={{
         opacity: 1,
         y: 0,
+        rotateX: 0,
         filter: "blur(0px)",
       }}
       viewport={{ once: true, amount: 0.14 }}
       transition={{ duration: 0.65, delay, ease: EASE_OUT_EXPO }}
+      style={{ transformPerspective: 1000 }}
     >
       {children}
     </Component>
@@ -193,8 +257,8 @@ export function CraftedCard({
     if (enableTilt && !prefersReduced && event.pointerType === "mouse") {
       const nx = (px / rect.width - 0.5) * 2;
       const ny = (py / rect.height - 0.5) * 2;
-      rotateY.set(nx * 2.8);
-      rotateX.set(-ny * 2.8);
+      rotateY.set(nx * 4.5);
+      rotateX.set(-ny * 4.5);
     }
   };
 
@@ -208,12 +272,13 @@ export function CraftedCard({
       ref={cardRef as React.RefObject<HTMLElement>}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      whileHover={enableTilt && !prefersReduced ? { y: -3 } : undefined}
-      transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
+      whileHover={enableTilt && !prefersReduced ? { y: -4 } : undefined}
+      transition={{ duration: 0.24, ease: EASE_OUT_EXPO }}
       style={
         enableTilt && !prefersReduced
           ? {
-              transformPerspective: 1100,
+              transformPerspective: 1000,
+              transformStyle: "preserve-3d",
               rotateX: smoothRotateX,
               rotateY: smoothRotateY,
             }

@@ -46,7 +46,7 @@ export default function RuntimeSection() {
                   </Heading>
                 </VStack>
                 <Text color="secondary" className="lg:col-span-5 lg:text-right">
-                  Readable PyTorch modules. Zero hidden C++ kernels.
+                  Readable PyTorch. Zero hidden kernels.
                 </Text>
               </article>
             </ScrollReveal>
@@ -99,7 +99,7 @@ export default function RuntimeSection() {
                         Execute the model
                       </Heading>
                       <Text color="secondary">
-                        Logit-verified Qwen layers with eager or SDPA attention.
+                        Exact Qwen logit parity on CUDA.
                       </Text>
                     </VStack>
                   </VStack>
@@ -154,7 +154,7 @@ export default function RuntimeSection() {
                                   kind === "weights"
                                     ? "border-[color:var(--color-border-emphasized)] bg-[color:var(--color-background-muted)]"
                                     : kind === "kv"
-                                      ? "border-[#F03603]/55 bg-[color:var(--color-accent-muted)] shadow-[0_0_8px_rgba(240,54,3,0.25)]"
+                                      ? "border-[#F03603]/35 bg-[#F03603]/10"
                                       : "border-[color:var(--color-border)] bg-[color:var(--color-background-card)]"
                                 }`}
                               />
@@ -172,7 +172,7 @@ export default function RuntimeSection() {
                         Own the memory
                       </Heading>
                       <Text color="secondary">
-                        Contiguous decode caches and paged VRAM block tables.
+                        Contiguous caches and paged blocks.
                       </Text>
                     </VStack>
                   </VStack>
@@ -206,7 +206,7 @@ export default function RuntimeSection() {
                             </Text>
                             <article className="relative h-2 flex-1 overflow-hidden rounded-full bg-[color:var(--color-track)]">
                               <motion.span
-                                className="block h-full rounded-full bg-[color:var(--color-accent)] shadow-[0_0_10px_rgba(240,54,3,0.55)]"
+                                className="block h-full rounded-full bg-[color:var(--color-accent)]"
                                 initial={prefersReduced ? { width: `${lane.pct}%` } : { width: "16%" }}
                                 animate={
                                   prefersReduced
@@ -234,7 +234,7 @@ export default function RuntimeSection() {
                         Serve real requests
                       </Heading>
                       <Text color="secondary">
-                        SSE streaming and continuous decode batching over FastAPI.
+                        SSE streams and continuous batching.
                       </Text>
                     </VStack>
                   </VStack>

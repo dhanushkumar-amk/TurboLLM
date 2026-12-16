@@ -62,7 +62,7 @@ export default function PipelineAndLab() {
                   </Heading>
                 </VStack>
                 <Text color="secondary" className="leading-relaxed lg:col-span-5 lg:text-right">
-                  Select a phase to inspect live data flow.
+                  Click a phase to inspect data flow.
                 </Text>
               </article>
             </ScrollReveal>
@@ -101,7 +101,7 @@ export default function PipelineAndLab() {
                   </Heading>
                 </VStack>
                 <Text color="secondary" className="leading-relaxed lg:col-span-5 lg:text-right">
-                  12,288 B/token FP16 · 8 GB VRAM envelope.
+                  12 KB/token FP16 · 8 GB VRAM.
                 </Text>
               </article>
             </ScrollReveal>
@@ -172,7 +172,7 @@ export default function PipelineAndLab() {
                       />
 
                       <Text size="base" color="secondary" className="!text-[13px]">
-                        Baseline: 32K tokens at 1 sequence = <Code>0.375 GiB</Code>.
+                        32K seq = <Code>0.375 GiB</Code>.
                       </Text>
                     </VStack>
 
@@ -266,7 +266,7 @@ export default function PipelineAndLab() {
                         }
                       />
                       <Text color="secondary">
-                        Active requests keep compact caches and batch together at decode.
+                        Compact caches batched at decode.
                       </Text>
                       <HStack gap={5} className="border-t border-[color:var(--color-border)] pt-4">
                         <VStack gap={0.5}>
