@@ -60,6 +60,17 @@ def build_parser() -> argparse.ArgumentParser:
         help="Enable torch.compile on the scheduler forward pass",
     )
     serve.add_argument(
+        "--draft-model",
+        default="",
+        help="Optional draft Hugging Face model ID for speculative decoding",
+    )
+    serve.add_argument(
+        "--speculative-k",
+        type=int,
+        default=4,
+        help="Number of draft tokens per speculative step (default: 4)",
+    )
+    serve.add_argument(
         "--log-level",
         default="info",
         choices=("critical", "error", "warning", "info", "debug", "trace"),
@@ -79,6 +90,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         os.environ["TURBOLLM_QUEUE_LIMIT"] = str(args.queue_limit)
         os.environ["TURBOLLM_QUANTIZE"] = args.quantize
         os.environ["TURBOLLM_COMPILE"] = "1" if args.compile else "0"
+        if args.draft_model:
+            os.environ["TURBOLLM_DRAFT_MODEL"] = args.draft_model
+        os.environ["TURBOLLM_SPECULATIVE_K"] = str(args.speculative_k)
         uvicorn.run(
             "turbo_llm.server:app",
             host=args.host,

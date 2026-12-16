@@ -125,3 +125,54 @@ class GroupedQueryAttention(nn.Module):
             probabilities, p=self.dropout, training=self.training
         )
         return torch.matmul(probabilities, value).transpose(1, 2).contiguous()
+
+
+def paged_attention(
+    query: torch.Tensor,
+    key_blocks: torch.Tensor,
+    value_blocks: torch.Tensor,
+    block_table: list[list[int]],
+    seq_lengths: list[int],
+) -> torch.Tensor:
+    """Zero-gather online-softmax attention directly over non-contiguous KV pages.
+
+    ``query`` has shape ``(batch, Hq, 1, D)``; ``key_blocks`` and ``value_blocks``
+    have shape ``(num_blocks, Hkv, block_size, D)``. Returns ``(batch, 1, Hq, D)``.
+    """
+    if query.ndim != 4 or query.shape[2] != 1:
+        raise ValueError("query must have shape (batch, Hq, 1, D)")
+    batch, num_q_heads, _, head_dim = query.shape
+    num_kv_heads = key_blocks.shape[1]
+    block_size = key_blocks.shape[2]
+    if num_q_heads % num_kv_heads:
+        raise ValueError("query head count must be divisible by KV head count")
+    groups = num_q_heads // num_kv_heads
+    scale = head_dim ** -0.5
+
+    outputs = []
+    for b in range(batch):
+        q_b = query[b : b + 1].float()
+        total = seq_lengths[b]
+        running_max = torch.full((1, num_q_heads, 1, 1), float("-inf"), device=query.device, dtype=torch.float32)
+        running_sum = torch.zeros((1, num_q_heads, 1, 1), device=query.device, dtype=torch.float32)
+        acc = torch.zeros((1, num_q_heads, 1, head_dim), device=query.device, dtype=torch.float32)
+
+        for block_idx, phys_block in enumerate(block_table[b]):
+            remaining = total - block_idx * block_size
+            if remaining <= 0:
+                break
+            valid = min(block_size, remaining)
+            k_blk = repeat_kv(key_blocks[phys_block : phys_block + 1, :, :valid, :], groups).float()
+            v_blk = repeat_kv(value_blocks[phys_block : phys_block + 1, :, :valid, :], groups).float()
+            scores = torch.matmul(q_b, k_blk.transpose(-2, -1)) * scale
+            block_max = scores.amax(dim=-1, keepdim=True)
+            new_max = torch.maximum(running_max, block_max)
+            exp_prev = torch.exp(running_max - new_max)
+            exp_cur = torch.exp(scores - new_max)
+            running_sum = running_sum * exp_prev + exp_cur.sum(dim=-1, keepdim=True)
+            acc = acc * exp_prev + torch.matmul(exp_cur, v_blk)
+            running_max = new_max
+
+        outputs.append((acc / running_sum.clamp_min(1e-12)).to(query.dtype).transpose(1, 2))
+
+    return torch.cat(outputs, dim=0).contiguous()

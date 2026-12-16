@@ -9,6 +9,7 @@ import time
 import uuid
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
+from typing import Any
 
 import torch
 from fastapi import FastAPI, HTTPException
@@ -22,6 +23,13 @@ from turbo_llm.generation import DEFAULT_EOS_TOKEN_IDS, generate, generate_token
 from turbo_llm.model import MODEL_ID, MODEL_REVISION, SUPPORTED_MODEL_TYPES, CausalLMModel, QwenModel
 from turbo_llm.quantize import quantize_model
 from turbo_llm.scheduler import ContinuousBatchScheduler
+from turbo_llm.speculative import speculative_generate
+from turbo_llm.structured import (
+    extract_json_object,
+    inject_json_instruction,
+    inject_tools_into_messages,
+    parse_tool_calls,
+)
 
 
 @dataclass
@@ -29,6 +37,8 @@ class Engine:
     model: CausalLMModel
     tokenizer: object
     model_id: str = MODEL_ID
+    draft_model: CausalLMModel | None = None
+    speculative_k: int = 4
     max_concurrent: int = 1
     queue_limit: int = 16
     admission: asyncio.Semaphore = field(init=False)
@@ -102,6 +112,8 @@ class ChatCompletionRequest(BaseModel):
     repetition_penalty: float = Field(default=1.0, gt=0.0, le=2.0)
     seed: int | None = None
     stop: str | list[str] | None = None
+    response_format: dict[str, Any] | None = None
+    tools: list[dict[str, Any]] | None = None
     stream: bool = False
 
 
@@ -157,10 +169,22 @@ def create_app(engine: Engine | None = None) -> FastAPI:
             tokenizer = await run_in_threadpool(
                 AutoTokenizer.from_pretrained, model_id, revision=revision
             )
+            draft_model_id = os.getenv("TURBOLLM_DRAFT_MODEL", "").strip()
+            draft_model = None
+            if draft_model_id:
+                draft_model = await run_in_threadpool(
+                    QwenModel.from_pretrained,
+                    model_id=draft_model_id,
+                    dtype=dtype,
+                    device=device,
+                    attention_backend="sdpa",
+                )
             app.state.engine = Engine(
                 model=model,
                 tokenizer=tokenizer,
                 model_id=model_id,
+                draft_model=draft_model,
+                speculative_k=int(os.getenv("TURBOLLM_SPECULATIVE_K", "4")),
                 max_concurrent=int(os.getenv("TURBOLLM_MAX_CONCURRENT", "1")),
                 queue_limit=int(os.getenv("TURBOLLM_QUEUE_LIMIT", "16")),
             )
@@ -282,8 +306,11 @@ def create_app(engine: Engine | None = None) -> FastAPI:
         execution_acquired = False
         stream_handed_off = False
         try:
+            raw_messages = [message.model_dump() for message in request.messages]
+            raw_messages = inject_tools_into_messages(raw_messages, request.tools)
+            raw_messages = inject_json_instruction(raw_messages, request.response_format)
             encoded = current.tokenizer.apply_chat_template(
-                [message.model_dump() for message in request.messages],
+                raw_messages,
                 tokenize=True,
                 add_generation_prompt=True,
                 return_tensors="pt",
@@ -316,7 +343,23 @@ def create_app(engine: Engine | None = None) -> FastAPI:
                 )
             started = time.perf_counter()
             current.active[request_id] = "decode"
-            if scheduled:
+            if current.draft_model is not None and not request.stream:
+                spec_res = await run_in_threadpool(
+                    speculative_generate,
+                    current.model,
+                    current.draft_model,
+                    encoded,
+                    max_new_tokens=request.max_tokens,
+                    gamma=current.speculative_k,
+                    temperature=request.temperature,
+                    top_k=request.top_k,
+                    top_p=request.top_p,
+                    seed=request.seed,
+                )
+                sequences = spec_res.sequences
+                prompt_tokens = spec_res.prompt_tokens
+                generated_tokens = spec_res.generated_tokens
+            elif scheduled:
                 sequences = await current.scheduler.submit(
                     encoded,
                     max_new_tokens=request.max_tokens,
@@ -349,18 +392,28 @@ def create_app(engine: Engine | None = None) -> FastAPI:
             )
             stop_sequences = _normalize_stop_sequences(request.stop)
             text, hit_stop = _apply_stop_sequences(text, stop_sequences)
+            if request.response_format and request.response_format.get("type") == "json_object":
+                text = extract_json_object(text)
+            cleaned_content, tool_calls = parse_tool_calls(text, request.tools)
             last_token = int(sequences[0, -1]) if generated_tokens > 0 else None
             finish_reason = (
-                "length"
-                if (not hit_stop and generated_tokens >= request.max_tokens and last_token not in DEFAULT_EOS_TOKEN_IDS)
-                else "stop"
+                "tool_calls"
+                if tool_calls
+                else (
+                    "length"
+                    if (not hit_stop and generated_tokens >= request.max_tokens and last_token not in DEFAULT_EOS_TOKEN_IDS)
+                    else "stop"
+                )
             )
+            message_payload: dict[str, Any] = {"role": "assistant", "content": cleaned_content}
+            if tool_calls:
+                message_payload["tool_calls"] = tool_calls
             return {
                 "id": request_id,
                 "object": "chat.completion",
                 "created": int(time.time()),
                 "model": current.model_id,
-                "choices": [{"index": 0, "message": {"role": "assistant", "content": text},
+                "choices": [{"index": 0, "message": message_payload,
                              "finish_reason": finish_reason}],
                 "usage": {"prompt_tokens": prompt_tokens,
                           "completion_tokens": generated_tokens,
