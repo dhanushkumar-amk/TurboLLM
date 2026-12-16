@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import unittest
+from unittest.mock import patch
 
 import torch
 from fastapi.testclient import TestClient
@@ -147,6 +149,17 @@ class ServerTests(unittest.TestCase):
             choice = stopped.json()["choices"][0]
             self.assertEqual(choice["message"]["content"], "tiny")
             self.assertEqual(choice["finish_reason"], "stop")
+
+    def test_api_key_auth_protects_inference_routes(self):
+        engine = Engine(TinyModel(), TinyTokenizer())
+        with patch.dict(os.environ, {"TURBOLLM_API_KEY": "secret-token"}):
+            with TestClient(create_app(engine)) as client:
+                self.assertEqual(client.get("/health").status_code, 200)
+                self.assertEqual(client.get("/v1/models").status_code, 401)
+                self.assertEqual(
+                    client.get("/v1/models", headers={"Authorization": "Bearer secret-token"}).status_code,
+                    200,
+                )
 
 
 if __name__ == "__main__":

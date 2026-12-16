@@ -12,8 +12,9 @@ from dataclasses import dataclass, field
 from typing import Any
 
 import torch
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import StreamingResponse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 from transformers import AutoTokenizer
@@ -192,6 +193,28 @@ def create_app(engine: Engine | None = None) -> FastAPI:
 
     app = FastAPI(title="TurboLLM", version="0.1.0", lifespan=lifespan)
     app.state.engine = engine
+
+    cors_origins = [
+        origin.strip()
+        for origin in os.getenv("TURBOLLM_CORS_ORIGINS", "*").split(",")
+        if origin.strip()
+    ]
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=cors_origins or ["*"],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    @app.middleware("http")
+    async def api_key_guard(request: Request, call_next):
+        expected_key = os.getenv("TURBOLLM_API_KEY", "").strip()
+        if expected_key and request.url.path not in ("/health", "/docs", "/openapi.json"):
+            auth = request.headers.get("authorization", "")
+            if auth != f"Bearer {expected_key}":
+                return JSONResponse(status_code=401, content={"detail": "Invalid or missing API key"})
+        return await call_next(request)
 
     @app.get("/health")
     async def health():

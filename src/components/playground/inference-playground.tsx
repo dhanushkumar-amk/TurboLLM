@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { Play, SlidersHorizontal, Square, Terminal } from "lucide-react";
+import { Play, SlidersHorizontal, Square, Terminal, Trash2 } from "lucide-react";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
 import { Code } from "@astryxdesign/core/Code";
@@ -32,6 +32,12 @@ interface EngineStatus {
     cuda_memory_allocated_bytes: number | null;
   } | null;
   error?: string;
+}
+
+interface ChatTurn {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
 }
 
 interface Telemetry {
@@ -90,7 +96,7 @@ export default function InferencePlayground() {
   const [jsonMode, setJsonMode] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
 
-  const [output, setOutput] = useState("");
+  const [history, setHistory] = useState<ChatTurn[]>([]);
   const [running, setRunning] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [telemetry, setTelemetry] = useState<Telemetry>(INITIAL_TELEMETRY);
@@ -137,19 +143,33 @@ export default function InferencePlayground() {
     setRunning(false);
   };
 
-  const runInference = async () => {
-    if (!prompt.trim() || running) return;
-    setRunning(true);
-    setOutput("");
+  const clearHistory = () => {
+    if (running) stopGeneration();
+    setHistory([]);
     setErrorMsg(null);
     setTelemetry(INITIAL_TELEMETRY);
+  };
+
+  const runInference = async () => {
+    const trimmed = prompt.trim();
+    if (!trimmed || running) return;
+    setRunning(true);
+    setErrorMsg(null);
+    setTelemetry(INITIAL_TELEMETRY);
+
+    const userTurn: ChatTurn = { id: `u-${Date.now()}`, role: "user", content: trimmed };
+    const assistantId = `a-${Date.now()}`;
+    const priorHistory = history;
+    setHistory([...priorHistory, userTurn, { id: assistantId, role: "assistant", content: "" }]);
+    setPrompt("");
 
     const controller = new AbortController();
     abortRef.current = controller;
 
     const messages = [
       ...(systemPrompt.trim() ? [{ role: "system", content: systemPrompt.trim() }] : []),
-      { role: "user", content: prompt.trim() },
+      ...priorHistory.map((turn) => ({ role: turn.role, content: turn.content })),
+      { role: "user", content: trimmed },
     ];
 
     const activeModel = status?.health?.model ?? "Qwen/Qwen2.5-0.5B-Instruct";
@@ -192,7 +212,9 @@ export default function InferencePlayground() {
         const completionTokens = data.usage?.completion_tokens ?? 0;
         const promptTokens = data.usage?.prompt_tokens ?? null;
         const finishReason = data.choices?.[0]?.finish_reason ?? "stop";
-        setOutput(text);
+        setHistory((prev) =>
+          prev.map((turn) => (turn.id === assistantId ? { ...turn, content: text } : turn))
+        );
         setTelemetry({
           ttftMs: elapsed,
           tpotMs: completionTokens > 1 ? elapsed / completionTokens : null,
@@ -240,7 +262,11 @@ export default function InferencePlayground() {
               const now = performance.now();
               if (firstTokenAt === null) firstTokenAt = now;
               streamedChunks += 1;
-              setOutput((prev) => prev + delta);
+              setHistory((prev) =>
+                prev.map((turn) =>
+                  turn.id === assistantId ? { ...turn, content: turn.content + delta } : turn
+                )
+              );
 
               const ttft = firstTokenAt - started;
               const decodeElapsed = Math.max(now - firstTokenAt, 1);
@@ -409,7 +435,7 @@ export default function InferencePlayground() {
                     <HStack gap={2} vAlign="center">
                       <Terminal size={14} className="text-[color:var(--color-text-secondary)]" />
                       <Text size="sm" weight="medium" className="font-mono">
-                        Output
+                        Conversation
                       </Text>
                     </HStack>
                     <HStack gap={2} vAlign="center">
@@ -417,10 +443,19 @@ export default function InferencePlayground() {
                         <Badge label={telemetry.finishReason} variant="neutral" />
                       )}
                       <Code color="secondary">{telemetry.completionTokens} tok</Code>
+                      {history.length > 0 && (
+                        <Button
+                          label="Clear"
+                          variant="ghost"
+                          size="sm"
+                          icon={<Trash2 size={13} />}
+                          onClick={clearHistory}
+                        />
+                      )}
                     </HStack>
                   </header>
 
-                  <article className="min-h-[150px] p-6">
+                  <article className="max-h-[380px] min-h-[160px] overflow-y-auto p-6">
                     {errorMsg ? (
                       <VStack gap={2}>
                         <Text color="accent" weight="medium">
@@ -430,16 +465,45 @@ export default function InferencePlayground() {
                           turbollm serve Qwen/Qwen2.5-0.5B-Instruct --port 8000
                         </Text>
                       </VStack>
-                    ) : output ? (
-                      <Text className="whitespace-pre-wrap leading-relaxed">
-                        {output}
-                        {running && (
-                          <span aria-hidden="true" className="turbo-caret ml-1 align-middle" />
-                        )}
-                      </Text>
+                    ) : history.length > 0 ? (
+                      <VStack gap={4}>
+                        {history.map((turn, idx) => {
+                          const isStreamingTurn =
+                            running && turn.role === "assistant" && idx === history.length - 1;
+                          return (
+                            <article
+                              key={turn.id}
+                              className={`rounded-[10px] border px-4 py-3 ${
+                                turn.role === "user"
+                                  ? "border-[color:var(--color-border)] bg-[color:var(--color-background-surface)]"
+                                  : "border-[color:var(--color-border-emphasized)] bg-[color:var(--color-background-body)]"
+                              }`}
+                            >
+                              <VStack gap={1.5}>
+                                <Text
+                                  size="sm"
+                                  color={turn.role === "assistant" ? "accent" : "secondary"}
+                                  className="font-mono !text-[11px] uppercase tracking-wider"
+                                >
+                                  {turn.role}
+                                </Text>
+                                <Text className="whitespace-pre-wrap leading-relaxed">
+                                  {turn.content || (isStreamingTurn ? "" : "…")}
+                                  {isStreamingTurn && (
+                                    <span
+                                      aria-hidden="true"
+                                      className="turbo-caret ml-1 align-middle"
+                                    />
+                                  )}
+                                </Text>
+                              </VStack>
+                            </article>
+                          );
+                        })}
+                      </VStack>
                     ) : (
                       <Text color="secondary">
-                        Run a prompt to stream tokens live from the local CUDA engine.
+                        Send a message to start a multi-turn conversation with prefix KV caching.
                       </Text>
                     )}
                   </article>

@@ -11,9 +11,13 @@ export async function POST(req: NextRequest) {
   }
 
   try {
+    const apiKey = process.env.TURBOLLM_API_KEY;
     const upstream = await fetch(`${ENGINE_URL}/v1/chat/completions`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
+      },
       body: JSON.stringify(body),
       signal: req.signal,
     });

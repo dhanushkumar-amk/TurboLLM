@@ -71,6 +71,16 @@ def build_parser() -> argparse.ArgumentParser:
         help="Number of draft tokens per speculative step (default: 4)",
     )
     serve.add_argument(
+        "--api-key",
+        default="",
+        help="Optional Bearer API key required for /v1/* and /batch",
+    )
+    serve.add_argument(
+        "--cors-origins",
+        default="*",
+        help="Comma-separated CORS allowed origins (default: *)",
+    )
+    serve.add_argument(
         "--log-level",
         default="info",
         choices=("critical", "error", "warning", "info", "debug", "trace"),
@@ -93,6 +103,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.draft_model:
             os.environ["TURBOLLM_DRAFT_MODEL"] = args.draft_model
         os.environ["TURBOLLM_SPECULATIVE_K"] = str(args.speculative_k)
+        if args.api_key:
+            os.environ["TURBOLLM_API_KEY"] = args.api_key
+        os.environ["TURBOLLM_CORS_ORIGINS"] = args.cors_origins
         uvicorn.run(
             "turbo_llm.server:app",
             host=args.host,
