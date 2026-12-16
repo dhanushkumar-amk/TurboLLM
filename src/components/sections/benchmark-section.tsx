@@ -75,9 +75,9 @@ export default function BenchmarkSection({
           {report && runs.length > 0 ? (
             <>
               <ScrollReveal y={16}>
-                <CraftedCard padding={0} elevation="none">
-                  <article className="grid grid-cols-1 divide-y divide-[color:var(--color-border)] sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-y-0">
-                    <VStack gap={2} className="p-6">
+                <CraftedCard padding={0} elevation="none" className="overflow-hidden">
+                  <article className="grid grid-cols-1 gap-px bg-[color:var(--color-border)] sm:grid-cols-2 lg:grid-cols-4">
+                    <VStack gap={2} className="bg-[color:var(--color-background-card)] p-6">
                       <Text size="base" color="secondary" className="!text-[13px]">
                         Median TTFT (C1)
                       </Text>
@@ -93,7 +93,7 @@ export default function BenchmarkSection({
                       </Text>
                     </VStack>
 
-                    <VStack gap={2} className="p-6">
+                    <VStack gap={2} className="bg-[color:var(--color-background-card)] p-6">
                       <Text size="base" color="secondary" className="!text-[13px]">
                         Output throughput
                       </Text>
@@ -114,7 +114,7 @@ export default function BenchmarkSection({
                       </Text>
                     </VStack>
 
-                    <VStack gap={2} className="p-6">
+                    <VStack gap={2} className="bg-[color:var(--color-background-card)] p-6">
                       <Text size="base" color="secondary" className="!text-[13px]">
                         TPOT estimate (p50)
                       </Text>
@@ -130,7 +130,7 @@ export default function BenchmarkSection({
                       </Text>
                     </VStack>
 
-                    <VStack gap={2} className="p-6">
+                    <VStack gap={2} className="bg-[color:var(--color-background-card)] p-6">
                       <Text size="base" color="secondary" className="!text-[13px]">
                         Greedy consistency
                       </Text>

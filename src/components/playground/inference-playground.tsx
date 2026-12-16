@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { motion, useReducedMotion } from "motion/react";
 import { Play, RefreshCw, Square, Terminal } from "lucide-react";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
-import { Card } from "@astryxdesign/core/Card";
 import { Code } from "@astryxdesign/core/Code";
 import { CodeBlock } from "@astryxdesign/core/CodeBlock";
 import { HStack } from "@astryxdesign/core/HStack";
@@ -14,6 +14,12 @@ import { Switch } from "@astryxdesign/core/Switch";
 import { Text } from "@astryxdesign/core/Text";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { VStack } from "@astryxdesign/core/VStack";
+import {
+  AmbientGlowBeam,
+  CraftedCard,
+  ScrollReveal,
+} from "@/components/motion/motion-primitives";
+import TensorField3D from "@/components/motion/tensor-field-3d";
 
 interface EngineStatus {
   connected: boolean;
@@ -74,6 +80,7 @@ function formatBytes(bytes: number | null | undefined): string {
 }
 
 export default function InferencePlayground() {
+  const prefersReduced = useReducedMotion();
   const [status, setStatus] = useState<EngineStatus | null>(null);
   const [checkingStatus, setCheckingStatus] = useState(false);
 
@@ -302,10 +309,17 @@ export default function InferencePlayground() {
   })}'`;
 
   return (
-    <section className="py-12 md:py-16">
-      <section className="mx-auto max-w-[1160px] px-6 md:px-8">
+    <section className="relative py-12 md:py-16">
+      <TensorField3D />
+      <AmbientGlowBeam />
+      <section className="relative z-10 mx-auto max-w-[1160px] px-6 md:px-8">
         <VStack gap={8}>
-          <article className="flex flex-wrap items-end justify-between gap-4">
+          <motion.article
+            initial={prefersReduced ? false : { opacity: 0, y: 14, filter: "blur(4px)" }}
+            animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+            transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+            className="flex flex-wrap items-end justify-between gap-4"
+          >
             <VStack gap={2}>
               <Text size="base" color="secondary" className="font-mono !text-[12px] tracking-wider">
                 LIVE RUNTIME · /v1/chat/completions
@@ -347,9 +361,14 @@ export default function InferencePlayground() {
                 onClick={() => void refreshStatus()}
               />
             </HStack>
-          </article>
+          </motion.article>
 
-          <Card padding={4} elevation="none" className="border-[color:var(--color-border)] bg-[color:var(--color-background-surface)]">
+          <ScrollReveal y={14}>
+            <CraftedCard
+              padding={4}
+              elevation="none"
+              className="border-[color:var(--color-border)] bg-[color:var(--color-background-surface)]"
+            >
             <article className="grid grid-cols-2 gap-4 sm:grid-cols-4">
               <VStack gap={0.5}>
                 <Text size="sm" color="secondary" className="!text-[12px]">
@@ -388,11 +407,13 @@ export default function InferencePlayground() {
                 </Text>
               </VStack>
             </article>
-          </Card>
+          </CraftedCard>
+          </ScrollReveal>
 
           <article className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
             <VStack gap={5} className="lg:col-span-8">
-              <Card padding={6} elevation="none">
+              <ScrollReveal delay={0.05} y={18}>
+              <CraftedCard padding={6} elevation="none">
                 <VStack gap={5}>
                   <HStack justify="between" vAlign="center" className="flex-wrap gap-2">
                     <Text size="sm" color="secondary" className="font-mono !text-[12px]">
@@ -456,9 +477,11 @@ export default function InferencePlayground() {
                     </HStack>
                   </HStack>
                 </VStack>
-              </Card>
+              </CraftedCard>
+              </ScrollReveal>
 
-              <Card padding={0} elevation="none" className="overflow-hidden">
+              <ScrollReveal delay={0.1} y={18}>
+              <CraftedCard padding={0} elevation="none" className="overflow-hidden">
                 <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[color:var(--color-border)] bg-[color:var(--color-background-surface)] px-5 py-3">
                   <HStack gap={2} vAlign="center">
                     <Terminal size={15} className="text-[color:var(--color-text-secondary)]" />
@@ -500,8 +523,8 @@ export default function InferencePlayground() {
                   )}
                 </article>
 
-                <footer className="grid grid-cols-2 divide-y divide-[color:var(--color-border)] border-t border-[color:var(--color-border)] bg-[color:var(--color-background-surface)] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
-                  <VStack gap={0.5} className="px-4 py-3">
+                <footer className="grid grid-cols-2 gap-px border-t border-[color:var(--color-border)] bg-[color:var(--color-border)] sm:grid-cols-4">
+                  <VStack gap={0.5} className="bg-[color:var(--color-background-surface)] px-4 py-3">
                     <Text size="sm" color="secondary" className="!text-[12px]">
                       TTFT
                     </Text>
@@ -509,7 +532,7 @@ export default function InferencePlayground() {
                       {telemetry.ttftMs != null ? `${telemetry.ttftMs.toFixed(1)} ms` : "—"}
                     </Text>
                   </VStack>
-                  <VStack gap={0.5} className="px-4 py-3">
+                  <VStack gap={0.5} className="bg-[color:var(--color-background-surface)] px-4 py-3">
                     <Text size="sm" color="secondary" className="!text-[12px]">
                       TPOT
                     </Text>
@@ -517,7 +540,7 @@ export default function InferencePlayground() {
                       {telemetry.tpotMs != null ? `${telemetry.tpotMs.toFixed(1)} ms` : "—"}
                     </Text>
                   </VStack>
-                  <VStack gap={0.5} className="px-4 py-3">
+                  <VStack gap={0.5} className="bg-[color:var(--color-background-surface)] px-4 py-3">
                     <Text size="sm" color="secondary" className="!text-[12px]">
                       Throughput
                     </Text>
@@ -530,7 +553,7 @@ export default function InferencePlayground() {
                       {telemetry.tokPerSec != null ? `${telemetry.tokPerSec.toFixed(1)} tok/s` : "—"}
                     </Text>
                   </VStack>
-                  <VStack gap={0.5} className="px-4 py-3">
+                  <VStack gap={0.5} className="bg-[color:var(--color-background-surface)] px-4 py-3">
                     <Text size="sm" color="secondary" className="!text-[12px]">
                       Est. KV cache
                     </Text>
@@ -539,11 +562,13 @@ export default function InferencePlayground() {
                     </Text>
                   </VStack>
                 </footer>
-              </Card>
+              </CraftedCard>
+              </ScrollReveal>
             </VStack>
 
             <VStack gap={5} className="lg:col-span-4">
-              <Card padding={6} elevation="none">
+              <ScrollReveal delay={0.12} y={18}>
+              <CraftedCard padding={6} elevation="none" className="turbo-neutral-controls">
                 <VStack gap={5}>
                   <Text size="sm" color="secondary" className="font-mono !text-[12px]">
                     SAMPLING &amp; RUNTIME
@@ -553,6 +578,7 @@ export default function InferencePlayground() {
                     label="Stream tokens (SSE)"
                     value={streamEnabled}
                     onChange={setStreamEnabled}
+                    labelPosition="start"
                     labelSpacing="spread"
                     width="100%"
                   />
@@ -622,8 +648,10 @@ export default function InferencePlayground() {
                     }
                   />
                 </VStack>
-              </Card>
+              </CraftedCard>
+              </ScrollReveal>
 
+              <ScrollReveal delay={0.16} y={18}>
               <CodeBlock
                 title="Equivalent API call"
                 language="bash"
@@ -631,6 +659,7 @@ export default function InferencePlayground() {
                 hasCopyButton
                 width="100%"
               />
+              </ScrollReveal>
             </VStack>
           </article>
         </VStack>

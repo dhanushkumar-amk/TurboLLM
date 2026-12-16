@@ -48,11 +48,16 @@
   .turbo-hero-glow {
     background:
       radial-gradient(
-        ellipse 52% 38% at 50% 10%,
-        rgba(240, 54, 3, 0.11),
-        rgba(240, 54, 3, 0.025) 48%,
+        ellipse 50% 36% at 50% 10%,
+        rgba(240, 54, 3, 0.075),
+        rgba(240, 54, 3, 0.018) 48%,
         transparent 75%
       );
+  }
+
+  .turbo-neutral-controls {
+    --color-accent: #c4bcb8;
+    --color-on-accent: #111010;
   }
 
   .turbo-dot-glow {

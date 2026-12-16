@@ -85,6 +85,7 @@ function LatencyChart({
                 tick={{ fontSize: 11 }}
               />
               <Tooltip
+                cursor={{ stroke: "rgba(255,255,255,0.16)", strokeWidth: 1, strokeDasharray: "3 3" }}
                 contentStyle={{
                   background: "var(--color-background-popover)",
                   border: "1px solid var(--color-border-emphasized)",
@@ -211,6 +212,7 @@ function RateChart({
                 tick={{ fontSize: 11 }}
               />
               <Tooltip
+                cursor={{ stroke: "rgba(255,255,255,0.16)", strokeWidth: 1, strokeDasharray: "3 3" }}
                 contentStyle={{
                   background: "var(--color-background-popover)",
                   border: "1px solid var(--color-border-emphasized)",

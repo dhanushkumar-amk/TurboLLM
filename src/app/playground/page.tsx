@@ -1,4 +1,5 @@
 import SiteHeader from "@/components/brand/site-header";
+import { ScrollProgressRail } from "@/components/motion/motion-primitives";
 import InferencePlayground from "@/components/playground/inference-playground";
 
 export const metadata = {
@@ -8,7 +9,8 @@ export const metadata = {
 
 export default function PlaygroundPage() {
   return (
-    <main className="min-h-screen bg-[color:var(--color-background-body)] text-[color:var(--color-text-primary)]">
+    <main className="relative min-h-screen overflow-hidden bg-[color:var(--color-background-body)] text-[color:var(--color-text-primary)]">
+      <ScrollProgressRail />
       <SiteHeader />
       <InferencePlayground />
     </main>

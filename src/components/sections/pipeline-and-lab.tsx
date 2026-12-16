@@ -141,7 +141,7 @@ export default function PipelineAndLab() {
 
                 {labTab === "memory" ? (
                   <article className="grid grid-cols-1 gap-8 p-6 md:grid-cols-12 md:p-8">
-                    <VStack gap={6} className="md:col-span-6">
+                    <VStack gap={6} className="turbo-neutral-controls md:col-span-6">
                       <Slider
                         label="Context tokens per sequence"
                         value={contextIndex}
@@ -253,7 +253,7 @@ export default function PipelineAndLab() {
                   </article>
                 ) : (
                   <article className="grid grid-cols-1 gap-8 p-6 md:grid-cols-12 md:p-8">
-                    <VStack gap={5} className="md:col-span-5">
+                    <VStack gap={5} className="turbo-neutral-controls md:col-span-5">
                       <Slider
                         label="Active sequences in decode batch"
                         value={requests}
