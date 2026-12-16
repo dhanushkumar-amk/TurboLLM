@@ -59,12 +59,15 @@ TurboLLM targets one pinned checkpoint—[`Qwen/Qwen2.5-0.5B-Instruct`](https://
 TurboLLM/
 ├── turbo_llm/
 │   ├── model.py              # Multi-family CausalLMModel (Qwen2/3, Llama, Mistral, Gemma, Phi-3)
-│   ├── quantize.py           # INT8 & packed INT4 weight quantization
+│   ├── protocols.py          # SOLID interfaces (CausalLMProtocol, KVCacheAllocator, SchedulerProtocol)
+│   ├── quantize.py           # INT8 & packed INT4 weight quantization (Strategy/Registry)
 │   ├── cache.py              # PagedKVCache with Automatic Prefix Caching
 │   ├── scheduler.py          # Continuous batching + zero-gather decode + torch.compile
 │   ├── speculative.py        # Lossless draft + target speculative decoding
 │   ├── structured.py         # JSON object mode & OpenAI tool-call parsing
-│   ├── server.py             # FastAPI server (/v1/models, /v1/chat/completions, auth, CORS)
+│   ├── schemas.py            # OpenAI-compatible Pydantic request schemas
+│   ├── engine.py             # Engine state, semaphores, and env-driven model loader
+│   ├── server.py             # FastAPI HTTP/SSE routes, Bearer auth, and CORS
 │   ├── cli.py                # vLLM-style `turbollm serve` entrypoint
 │   ├── csrc/                 # CUDA C++ kernels (kernels.cu, ops.cpp)
 │   └── layers/               # rms_norm, rope, attention (paged_attention), mlp, decoder, triton_ops

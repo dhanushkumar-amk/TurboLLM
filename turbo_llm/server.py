@@ -8,22 +8,18 @@ import os
 import time
 import uuid
 from contextlib import asynccontextmanager
-from dataclasses import dataclass, field
 from typing import Any
 
 import torch
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
-from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
-from transformers import AutoTokenizer
 
-from turbo_llm.cache import PagedKVCache
+from turbo_llm.engine import Engine, load_engine_from_env
 from turbo_llm.generation import DEFAULT_EOS_TOKEN_IDS, generate, generate_token_stream
-from turbo_llm.model import MODEL_ID, MODEL_REVISION, SUPPORTED_MODEL_TYPES, CausalLMModel, QwenModel
-from turbo_llm.quantize import quantize_model
-from turbo_llm.scheduler import ContinuousBatchScheduler
+from turbo_llm.model import MODEL_ID, SUPPORTED_MODEL_TYPES
+from turbo_llm.schemas import BatchRequest, ChatCompletionRequest, ChatMessage
 from turbo_llm.speculative import speculative_generate
 from turbo_llm.structured import (
     extract_json_object,
@@ -31,96 +27,6 @@ from turbo_llm.structured import (
     inject_tools_into_messages,
     parse_tool_calls,
 )
-
-
-@dataclass
-class Engine:
-    model: CausalLMModel
-    tokenizer: object
-    model_id: str = MODEL_ID
-    draft_model: CausalLMModel | None = None
-    speculative_k: int = 4
-    max_concurrent: int = 1
-    queue_limit: int = 16
-    admission: asyncio.Semaphore = field(init=False)
-    execution: asyncio.Semaphore = field(init=False)
-    paged_cache: PagedKVCache | None = field(init=False, default=None)
-    scheduler: ContinuousBatchScheduler | None = field(init=False, default=None)
-    active: dict[str, str] = field(default_factory=dict)
-    requests_total: int = 0
-    errors_total: int = 0
-    elapsed_total: float = 0.0
-    completion_tokens_total: int = 0
-    prompt_tokens_total: int = 0
-    request_latency_seconds: list[float] = field(default_factory=list)
-
-    def record_completion(self, started: float, prompt_tokens: int, completion_tokens: int) -> None:
-        elapsed = time.perf_counter() - started
-        self.elapsed_total += elapsed
-        self.prompt_tokens_total += prompt_tokens
-        self.completion_tokens_total += completion_tokens
-        self.request_latency_seconds.append(elapsed)
-        if len(self.request_latency_seconds) > 1000:
-            del self.request_latency_seconds[:-1000]
-
-    def __post_init__(self) -> None:
-        if self.max_concurrent <= 0 or self.queue_limit < 0:
-            raise ValueError("max_concurrent must be positive and queue_limit cannot be negative")
-        self.admission = asyncio.Semaphore(self.max_concurrent + self.queue_limit)
-        self.execution = asyncio.Semaphore(self.max_concurrent)
-        if isinstance(self.model, QwenModel):
-            pad_id = getattr(self.tokenizer, "pad_token_id", None) or 151643
-            first_param = next(self.model.parameters())
-            num_kv_heads = int(
-                getattr(self.model.config, "num_key_value_heads", self.model.config.num_attention_heads)
-            )
-            num_blocks = int(os.getenv("TURBOLLM_KV_BLOCKS", "256"))
-            block_size = int(os.getenv("TURBOLLM_KV_BLOCK_SIZE", "16"))
-            prefix_cache = os.getenv("TURBOLLM_PREFIX_CACHE", "1") != "0"
-            self.paged_cache = PagedKVCache(
-                num_layers=int(self.model.config.num_hidden_layers),
-                num_blocks=num_blocks,
-                num_key_value_heads=num_kv_heads,
-                block_size=block_size,
-                head_dim=self.model.spec.head_dim,
-                device=first_param.device,
-                dtype=first_param.dtype,
-                enable_prefix_cache=prefix_cache,
-            )
-            self.scheduler = ContinuousBatchScheduler(
-                self.model,
-                pad_token_id=pad_id,
-                max_batch_size=max(1, min(8, self.max_concurrent + self.queue_limit)),
-                queue_limit=max(1, self.max_concurrent + self.queue_limit),
-                execution_semaphore=self.execution,
-                paged_cache=self.paged_cache,
-                compile_decode=os.getenv("TURBOLLM_COMPILE", "0") == "1",
-            )
-
-
-class ChatMessage(BaseModel):
-    role: str
-    content: str
-
-
-class ChatCompletionRequest(BaseModel):
-    model: str = MODEL_ID
-    messages: list[ChatMessage]
-    max_tokens: int = Field(default=64, ge=1, le=2048)
-    temperature: float = Field(default=0.0, ge=0.0, le=2.0)
-    top_p: float = Field(default=1.0, gt=0.0, le=1.0)
-    top_k: int = Field(default=0, ge=0)
-    repetition_penalty: float = Field(default=1.0, gt=0.0, le=2.0)
-    seed: int | None = None
-    stop: str | list[str] | None = None
-    response_format: dict[str, Any] | None = None
-    tools: list[dict[str, Any]] | None = None
-    stream: bool = False
-
-
-class BatchRequest(BaseModel):
-    prompts: list[str] = Field(min_length=1, max_length=16)
-    max_tokens: int = Field(default=32, ge=1, le=512)
 
 
 class _StreamEnd:
@@ -134,61 +40,11 @@ def _next_stream_item(iterator):
     return next(iterator, _STREAM_END)
 
 
-def _resolve_dtype(device: torch.device) -> torch.dtype:
-    requested = os.getenv("TURBOLLM_DTYPE", "auto").lower()
-    if requested == "float16":
-        return torch.float16
-    if requested == "bfloat16":
-        return torch.bfloat16
-    if requested == "float32":
-        return torch.float32
-    return torch.float16 if device.type == "cuda" else torch.float32
-
-
 def create_app(engine: Engine | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         if app.state.engine is None:
-            model_id = os.getenv("TURBOLLM_MODEL", MODEL_ID)
-            device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-            dtype = _resolve_dtype(device)
-            revision = MODEL_REVISION if model_id == MODEL_ID else None
-            model = await run_in_threadpool(
-                QwenModel.from_pretrained,
-                model_id=model_id,
-                revision=revision,
-                dtype=dtype,
-                device=device,
-                attention_backend="sdpa",
-            )
-            quantize_mode = os.getenv("TURBOLLM_QUANTIZE", "none").lower()
-            if quantize_mode in ("int8", "int4"):
-                bits = 8 if quantize_mode == "int8" else 4
-                model = await run_in_threadpool(quantize_model, model, bits=bits)
-                if device.type == "cuda":
-                    torch.cuda.empty_cache()
-            tokenizer = await run_in_threadpool(
-                AutoTokenizer.from_pretrained, model_id, revision=revision
-            )
-            draft_model_id = os.getenv("TURBOLLM_DRAFT_MODEL", "").strip()
-            draft_model = None
-            if draft_model_id:
-                draft_model = await run_in_threadpool(
-                    QwenModel.from_pretrained,
-                    model_id=draft_model_id,
-                    dtype=dtype,
-                    device=device,
-                    attention_backend="sdpa",
-                )
-            app.state.engine = Engine(
-                model=model,
-                tokenizer=tokenizer,
-                model_id=model_id,
-                draft_model=draft_model,
-                speculative_k=int(os.getenv("TURBOLLM_SPECULATIVE_K", "4")),
-                max_concurrent=int(os.getenv("TURBOLLM_MAX_CONCURRENT", "1")),
-                queue_limit=int(os.getenv("TURBOLLM_QUEUE_LIMIT", "16")),
-            )
+            app.state.engine = await load_engine_from_env()
         yield
 
     app = FastAPI(title="TurboLLM", version="0.1.0", lifespan=lifespan)
