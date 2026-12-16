@@ -38,10 +38,10 @@ export default function BenchmarkSection({
     <section
       id="benchmark"
       aria-labelledby="benchmark-title"
-      className="border-b border-[color:var(--color-border)] bg-[color:var(--color-background-surface)] py-20 md:py-28"
+      className="relative py-24 md:py-32"
     >
-      <section className="mx-auto max-w-[1200px] px-6 md:px-8">
-        <VStack gap={8}>
+      <section className="mx-auto max-w-[1160px] px-6 md:px-8">
+        <VStack gap={10}>
           <ParallaxLayer offsetY={12}>
             <ScrollReveal>
               <article className="grid grid-cols-1 items-end gap-6 lg:grid-cols-12">
@@ -49,7 +49,7 @@ export default function BenchmarkSection({
                   <HStack gap={2} vAlign="center">
                     <Text
                       size="base"
-                      color="accent"
+                      color="secondary"
                       weight="medium"
                       className="font-mono !text-[12px] tracking-wider"
                     >
@@ -60,7 +60,7 @@ export default function BenchmarkSection({
                   <Heading
                     id="benchmark-title"
                     level={2}
-                    className="!text-[clamp(2rem,4vw,3.1rem)] !leading-[1.08] !tracking-[-0.035em]"
+                    className="turbo-display-gradient !text-[clamp(2.1rem,4.2vw,3.2rem)] !leading-[1.06] !tracking-[-0.04em]"
                   >
                     Measured locally.
                   </Heading>
@@ -81,7 +81,7 @@ export default function BenchmarkSection({
                       <Text size="base" color="secondary" className="!text-[13px]">
                         Median TTFT (C1)
                       </Text>
-                      <Text size="3xl" weight="semibold" className="font-mono tracking-tight">
+                      <Text size="3xl" weight="semibold" className="font-mono tracking-tight tabular-nums">
                         {ttftP50 != null ? (
                           <CountUpMetric value={ttftP50} decimals={1} suffix=" ms" />
                         ) : (
@@ -101,7 +101,7 @@ export default function BenchmarkSection({
                         size="3xl"
                         weight="semibold"
                         color="accent"
-                        className="font-mono tracking-tight"
+                        className="font-mono tracking-tight tabular-nums"
                       >
                         {throughput != null ? (
                           <CountUpMetric value={throughput} decimals={1} suffix=" tok/s" />
@@ -118,7 +118,7 @@ export default function BenchmarkSection({
                       <Text size="base" color="secondary" className="!text-[13px]">
                         TPOT estimate (p50)
                       </Text>
-                      <Text size="3xl" weight="semibold" className="font-mono tracking-tight">
+                      <Text size="3xl" weight="semibold" className="font-mono tracking-tight tabular-nums">
                         {tpotP50 != null ? (
                           <CountUpMetric value={tpotP50} decimals={1} suffix=" ms" />
                         ) : (
@@ -134,7 +134,7 @@ export default function BenchmarkSection({
                       <Text size="base" color="secondary" className="!text-[13px]">
                         Greedy consistency
                       </Text>
-                      <Text size="3xl" weight="semibold" className="font-mono tracking-tight">
+                      <Text size="3xl" weight="semibold" className="font-mono tracking-tight tabular-nums">
                         {matchRate != null ? (
                           <CountUpMetric value={matchRate} decimals={0} suffix="%" />
                         ) : (
@@ -167,6 +167,7 @@ export default function BenchmarkSection({
           )}
         </VStack>
       </section>
+      <span aria-hidden="true" className="turbo-hairline-divider absolute inset-x-0 bottom-0" />
     </section>
   );
 }

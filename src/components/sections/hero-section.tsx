@@ -24,7 +24,7 @@ export default function HeroSection() {
     <section
       id="top"
       aria-labelledby="hero-title"
-      className="relative overflow-hidden border-b border-[color:var(--color-border)] pt-20 pb-24 md:pt-28 md:pb-32"
+      className="relative overflow-hidden pt-16 pb-20 md:pt-24 md:pb-28"
     >
       <TensorField3D />
       <AmbientGlowBeam />
@@ -38,7 +38,12 @@ export default function HeroSection() {
                 animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
                 transition={{ duration: 0.5, ease: EASE_OUT_EXPO }}
               >
-                <HStack gap={2} vAlign="center" justify="center">
+                <HStack
+                  gap={2}
+                  vAlign="center"
+                  justify="center"
+                  className="turbo-pill-glass rounded-full px-3.5 py-1.5"
+                >
                   <motion.span
                     aria-hidden="true"
                     animate={
@@ -47,9 +52,9 @@ export default function HeroSection() {
                         : { scale: [1, 1.3, 1], opacity: [0.75, 1, 0.75] }
                     }
                     transition={{ duration: 2.6, repeat: Infinity, ease: "easeInOut" }}
-                    className="turbo-dot-glow h-2 w-2 rounded-full bg-[color:var(--color-accent)]"
+                    className="turbo-dot-glow h-1.5 w-1.5 rounded-full bg-[color:var(--color-accent)]"
                   />
-                  <Text size="sm" color="secondary" className="font-mono">
+                  <Text size="sm" color="secondary" className="font-mono !text-[12px]">
                     Qwen2.5-0.5B · CUDA FP16
                   </Text>
                 </HStack>
@@ -64,7 +69,7 @@ export default function HeroSection() {
                   id="hero-title"
                   level={1}
                   justify="center"
-                  className="!text-[clamp(2.8rem,5.5vw,4.6rem)] !leading-[1.04] !tracking-[-0.04em]"
+                  className="turbo-display-gradient !text-[clamp(2.9rem,6vw,4.9rem)] !leading-[1.02] !tracking-[-0.045em]"
                 >
                   LLM inference,
                   <br />
@@ -125,7 +130,7 @@ export default function HeroSection() {
             </VStack>
           </ParallaxLayer>
 
-          <PerspectiveStage3D className="mx-auto w-full max-w-[880px]">
+          <PerspectiveStage3D className="mx-auto w-full max-w-[920px]">
             <motion.article
               initial={prefersReduced ? false : { opacity: 0, y: 28, rotateX: 8 }}
               animate={{ opacity: 1, y: 0, rotateX: 0 }}
@@ -137,6 +142,7 @@ export default function HeroSection() {
           </PerspectiveStage3D>
         </VStack>
       </section>
+      <span aria-hidden="true" className="turbo-hairline-divider absolute inset-x-0 bottom-0" />
     </section>
   );
 }

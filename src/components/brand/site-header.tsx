@@ -29,18 +29,16 @@ export default function SiteHeader() {
 
   return (
     <motion.header
-      className={`sticky top-0 z-40 transition-all duration-200 ${
-        scrolled ? "px-4 pt-3 md:px-6" : "border-b border-[color:var(--color-border)] bg-[color:var(--color-background-body)]"
-      }`}
+      className="sticky top-0 z-40 px-4 pt-3.5 md:px-6"
       initial={{ y: -10, opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
       transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
     >
       <section
-        className={`mx-auto flex items-center justify-between gap-4 transition-all duration-200 ${
+        className={`mx-auto flex items-center justify-between gap-4 rounded-full border backdrop-blur-xl transition-all duration-300 ${
           scrolled
-            ? "h-14 max-w-[1160px] rounded-full border border-[color:var(--color-border-emphasized)] bg-[color:var(--color-overlay)] px-5 shadow-[0_10px_30px_-14px_var(--color-shadow)] backdrop-blur-xl"
-            : "h-16 max-w-[1200px] px-6 md:px-8"
+            ? "h-13 max-w-[1040px] border-[color:var(--color-border-emphasized)] bg-[color:var(--color-overlay)] px-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_16px_40px_-16px_rgba(0,0,0,0.85)]"
+            : "h-14 max-w-[1160px] border-[color:var(--color-border)] bg-[color:var(--color-overlay)] px-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
         }`}
       >
         <a href="#top" className="inline-flex shrink-0 items-center no-underline">
@@ -49,7 +47,7 @@ export default function SiteHeader() {
 
         <nav
           aria-label="Primary navigation"
-          className="hidden items-center gap-1 rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-background-muted)] px-1.5 py-1 md:flex"
+          className="hidden items-center gap-0.5 md:flex"
         >
           {NAV_ITEMS.map((item) => (
             <Link
@@ -58,7 +56,7 @@ export default function SiteHeader() {
               hasUnderline={false}
               color="secondary"
               size="sm"
-              className="rounded-full px-3.5 py-1.5 transition-colors hover:bg-[color:var(--color-background-card)] hover:text-[color:var(--color-text-primary)]"
+              className="rounded-full px-3.5 py-1.5 transition-colors hover:bg-[color:var(--color-background-muted)] hover:text-[color:var(--color-text-primary)]"
             >
               {item.label}
             </Link>

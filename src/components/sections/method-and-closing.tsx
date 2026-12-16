@@ -50,16 +50,16 @@ export default function MethodAndClosing() {
       <section
         id="method"
         aria-labelledby="method-title"
-        className="border-b border-[color:var(--color-border)] py-20 md:py-28"
+        className="relative py-24 md:py-32"
       >
-        <section className="mx-auto max-w-[1200px] px-6 md:px-8">
+        <section className="mx-auto max-w-[1160px] px-6 md:px-8">
           <article className="grid grid-cols-1 items-start gap-10 lg:grid-cols-12 lg:gap-12">
             <ParallaxLayer offsetY={20} className="lg:col-span-5">
               <ScrollReveal>
                 <VStack gap={4}>
                   <Text
                     size="base"
-                    color="accent"
+                    color="secondary"
                     weight="medium"
                     className="font-mono !text-[12px] tracking-wider"
                   >
@@ -68,7 +68,7 @@ export default function MethodAndClosing() {
                   <Heading
                     id="method-title"
                     level={2}
-                    className="!text-[clamp(2rem,3.8vw,2.9rem)] !leading-[1.08] !tracking-[-0.035em]"
+                    className="turbo-display-gradient !text-[clamp(2.1rem,4vw,3rem)] !leading-[1.06] !tracking-[-0.04em]"
                   >
                     Verified step by step.
                   </Heading>
@@ -110,7 +110,7 @@ export default function MethodAndClosing() {
                         startContent={
                           <CheckCircle2
                             size={16}
-                            className="text-[color:var(--color-icon-accent)]"
+                            className="text-[#4ADE80]"
                           />
                         }
                       />
@@ -121,10 +121,11 @@ export default function MethodAndClosing() {
             </ParallaxLayer>
           </article>
         </section>
+        <span aria-hidden="true" className="turbo-hairline-divider absolute inset-x-0 bottom-0" />
       </section>
 
-      <section aria-labelledby="closing-title" className="py-20 md:py-24">
-        <section className="mx-auto max-w-[1200px] px-6 md:px-8">
+      <section aria-labelledby="closing-title" className="py-24 md:py-32">
+        <section className="mx-auto max-w-[1160px] px-6 md:px-8">
           <ScrollReveal y={26}>
             <CraftedCard
               padding={8}
@@ -136,7 +137,7 @@ export default function MethodAndClosing() {
                   <VStack gap={4}>
                     <Text
                       size="base"
-                      color="accent"
+                      color="secondary"
                       weight="medium"
                       className="font-mono !text-[12px] tracking-wider"
                     >
@@ -145,7 +146,7 @@ export default function MethodAndClosing() {
                     <Heading
                       id="closing-title"
                       level={2}
-                      className="!text-[clamp(2rem,3.6vw,2.75rem)] !leading-[1.08] !tracking-[-0.035em]"
+                      className="turbo-display-gradient !text-[clamp(2.1rem,3.8vw,2.9rem)] !leading-[1.06] !tracking-[-0.04em]"
                     >
                       Run it locally.
                     </Heading>
@@ -161,7 +162,7 @@ export default function MethodAndClosing() {
                         target="_blank"
                         rel="noreferrer"
                         endContent={<ArrowUpRight size={17} />}
-                        className="shadow-[0_0_28px_-4px_rgba(240,54,3,0.55)]"
+                        className="shadow-[0_0_20px_-4px_rgba(240,54,3,0.4)]"
                       />
                     </HStack>
                   </VStack>
@@ -183,8 +184,9 @@ export default function MethodAndClosing() {
         </section>
       </section>
 
-      <footer className="border-t border-[color:var(--color-border)] bg-[color:var(--color-background-surface)] py-8">
-        <section className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-4 px-6 md:px-8">
+      <footer className="relative py-10">
+        <span aria-hidden="true" className="turbo-hairline-divider absolute inset-x-0 top-0" />
+        <section className="mx-auto flex max-w-[1160px] flex-wrap items-center justify-between gap-4 px-6 md:px-8">
           <HStack gap={2} vAlign="center">
             <TurboLogo size="sm" />
             <Text size="base" color="secondary" className="hidden !text-[13px] sm:inline">

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass
-from collections.abc import Sequence
+from collections.abc import AsyncIterator, Sequence
 
 import torch
 from starlette.concurrency import run_in_threadpool
@@ -28,6 +28,7 @@ class _Job:
     generated: int = 0
     generator: torch.Generator | None = None
     past_key_values: tuple[tuple[torch.Tensor, torch.Tensor], ...] | None = None
+    token_queue: asyncio.Queue[int | BaseException | None] | None = None
 
 
 class ContinuousBatchScheduler:
@@ -56,18 +57,19 @@ class ContinuousBatchScheduler:
         self.requests_completed = 0
         self.requests_cancelled = 0
 
-    async def submit(
+    async def _enqueue_job(
         self,
         input_ids: torch.Tensor,
         *,
         max_new_tokens: int,
-        eos_token_id: int | Sequence[int] | None = DEFAULT_EOS_TOKEN_IDS,
-        temperature: float = 0.0,
-        top_k: int = 0,
-        top_p: float = 1.0,
-        repetition_penalty: float = 1.0,
-        seed: int | None = None,
-    ) -> torch.Tensor:
+        eos_token_id: int | Sequence[int] | None,
+        temperature: float,
+        top_k: int,
+        top_p: float,
+        repetition_penalty: float,
+        seed: int | None,
+        token_queue: asyncio.Queue[int | BaseException | None] | None = None,
+    ) -> _Job:
         if input_ids.ndim != 2 or input_ids.shape[0] != 1 or input_ids.shape[1] == 0:
             raise ValueError("each scheduled prompt must have shape (1, sequence)")
         if max_new_tokens <= 0:
@@ -86,6 +88,7 @@ class ContinuousBatchScheduler:
             top_p=top_p,
             repetition_penalty=repetition_penalty,
             seed=seed,
+            token_queue=token_queue,
         )
         try:
             self.queue.put_nowait(job)
@@ -94,12 +97,73 @@ class ContinuousBatchScheduler:
         async with self._worker_lock:
             if self._worker_task is None or self._worker_task.done():
                 self._worker_task = asyncio.create_task(self._run())
+        return job
+
+    async def submit(
+        self,
+        input_ids: torch.Tensor,
+        *,
+        max_new_tokens: int,
+        eos_token_id: int | Sequence[int] | None = DEFAULT_EOS_TOKEN_IDS,
+        temperature: float = 0.0,
+        top_k: int = 0,
+        top_p: float = 1.0,
+        repetition_penalty: float = 1.0,
+        seed: int | None = None,
+    ) -> torch.Tensor:
+        job = await self._enqueue_job(
+            input_ids,
+            max_new_tokens=max_new_tokens,
+            eos_token_id=eos_token_id,
+            temperature=temperature,
+            top_k=top_k,
+            top_p=top_p,
+            repetition_penalty=repetition_penalty,
+            seed=seed,
+        )
         try:
-            return await future
+            return await job.future
         except asyncio.CancelledError:
-            future.cancel()
+            job.future.cancel()
             self.requests_cancelled += 1
             raise
+
+    async def submit_stream(
+        self,
+        input_ids: torch.Tensor,
+        *,
+        max_new_tokens: int,
+        eos_token_id: int | Sequence[int] | None = DEFAULT_EOS_TOKEN_IDS,
+        temperature: float = 0.0,
+        top_k: int = 0,
+        top_p: float = 1.0,
+        repetition_penalty: float = 1.0,
+        seed: int | None = None,
+    ) -> AsyncIterator[int]:
+        token_queue: asyncio.Queue[int | BaseException | None] = asyncio.Queue()
+        job = await self._enqueue_job(
+            input_ids,
+            max_new_tokens=max_new_tokens,
+            eos_token_id=eos_token_id,
+            temperature=temperature,
+            top_k=top_k,
+            top_p=top_p,
+            repetition_penalty=repetition_penalty,
+            seed=seed,
+            token_queue=token_queue,
+        )
+        try:
+            while True:
+                item = await token_queue.get()
+                if item is None:
+                    break
+                if isinstance(item, BaseException):
+                    raise item
+                yield item
+        finally:
+            if not job.future.done():
+                job.future.cancel()
+                self.requests_cancelled += 1
 
     async def _run(self) -> None:
         active: list[_Job] = []
@@ -136,6 +200,8 @@ class ContinuousBatchScheduler:
                 for job in previous_active + incoming:
                     if not job.future.done():
                         job.future.set_exception(exc)
+                    if job.token_queue is not None:
+                        job.token_queue.put_nowait(exc)
                 active = []
 
     async def _forward(self, input_ids, attention_mask=None, position_ids=None, past_key_values=None):
@@ -231,6 +297,8 @@ class ContinuousBatchScheduler:
         )
         job.input_ids = torch.cat((job.input_ids, token.to(job.input_ids.device)), dim=1)
         job.generated += 1
+        if job.token_queue is not None and not job.future.cancelled():
+            job.token_queue.put_nowait(int(token[0, 0]))
 
     def _finish_if_done(self, job: _Job) -> bool:
         last_token = int(job.input_ids[0, -1])
@@ -244,6 +312,8 @@ class ContinuousBatchScheduler:
         if finished:
             if not job.future.done():
                 job.future.set_result(job.input_ids)
+            if job.token_queue is not None:
+                job.token_queue.put_nowait(None)
             self.requests_completed += 1
         return finished
 

@@ -52,6 +52,49 @@ class SchedulerTests(unittest.TestCase):
 
         asyncio.run(run())
 
+    def test_streaming_requests_share_live_decode_batch(self):
+        async def collect(stream):
+            tokens = []
+            async for token_id in stream:
+                tokens.append(token_id)
+            return tokens
+
+        async def run():
+            model = SlowTinyModel()
+            scheduler = ContinuousBatchScheduler(
+                model, max_batch_size=4, queue_limit=4, batch_window_seconds=0.001
+            )
+            first = asyncio.create_task(collect(scheduler.submit_stream(
+                torch.tensor([[1, 2]]), max_new_tokens=3, eos_token_id=None
+            )))
+            await asyncio.sleep(0.015)
+            second = asyncio.create_task(collect(scheduler.submit_stream(
+                torch.tensor([[1, 2, 3]]), max_new_tokens=3, eos_token_id=None
+            )))
+            tokens_a, tokens_b = await asyncio.gather(first, second)
+            self.assertEqual(tokens_a, [2, 2, 2])
+            self.assertEqual(tokens_b, [2, 2, 2])
+            self.assertEqual(model.max_batch_seen, 2)
+            self.assertEqual(scheduler.requests_completed, 2)
+
+        asyncio.run(run())
+
+    def test_stream_cancellation_stops_scheduler_job(self):
+        async def run():
+            model = SlowTinyModel()
+            scheduler = ContinuousBatchScheduler(
+                model, max_batch_size=4, queue_limit=4, batch_window_seconds=0.001
+            )
+            stream = scheduler.submit_stream(
+                torch.tensor([[1, 2]]), max_new_tokens=6, eos_token_id=None
+            )
+            first_token = await anext(stream)
+            self.assertEqual(first_token, 2)
+            await stream.aclose()
+            self.assertEqual(scheduler.requests_cancelled, 1)
+
+        asyncio.run(run())
+
 
 if __name__ == "__main__":
     unittest.main()

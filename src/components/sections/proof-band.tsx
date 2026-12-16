@@ -15,17 +15,17 @@ export default function ProofBand() {
   return (
     <section
       aria-label="Model architecture baseline"
-      className="border-b border-[color:var(--color-border)] bg-[color:var(--color-background-surface)]"
+      className="relative py-8 md:py-10"
     >
-      <section className="mx-auto max-w-[1200px] px-6 md:px-8">
-        <article className="grid grid-cols-2 divide-y divide-[color:var(--color-border)] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+      <section className="mx-auto max-w-[1160px] px-6 md:px-8">
+        <article className="grid grid-cols-2 divide-y divide-[color:var(--color-border)] rounded-2xl border border-[color:var(--color-border)] bg-[color:var(--color-background-surface)] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
           {FACTS.map((fact, idx) => (
             <ScrollReveal key={fact.label} delay={idx * 0.05} y={10}>
-              <VStack gap={1} className="px-4 py-7 sm:px-6 first:pl-0">
+              <VStack gap={1} className="px-5 py-6 sm:px-6">
                 <Text
                   size="2xl"
                   weight="semibold"
-                  className="font-mono tracking-tight text-[color:var(--color-text-primary)]"
+                  className="font-mono tracking-tight tabular-nums text-[color:var(--color-text-primary)]"
                 >
                   <CountUpMetric value={fact.value} suffix={fact.suffix} />
                 </Text>

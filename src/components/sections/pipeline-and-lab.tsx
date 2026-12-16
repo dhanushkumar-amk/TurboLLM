@@ -38,16 +38,16 @@ export default function PipelineAndLab() {
       <section
         id="pipeline"
         aria-labelledby="pipeline-title"
-        className="border-b border-[color:var(--color-border)] bg-[color:var(--color-background-surface)] py-20 md:py-28"
+        className="relative py-24 md:py-32"
       >
-        <section className="mx-auto max-w-[1200px] px-6 md:px-8">
-          <VStack gap={8}>
+        <section className="mx-auto max-w-[1160px] px-6 md:px-8">
+          <VStack gap={10}>
             <ScrollReveal>
               <article className="grid grid-cols-1 items-end gap-6 lg:grid-cols-12">
                 <VStack gap={2} className="lg:col-span-7">
                   <Text
                     size="base"
-                    color="accent"
+                    color="secondary"
                     weight="medium"
                     className="font-mono !text-[12px] tracking-wider"
                   >
@@ -56,7 +56,7 @@ export default function PipelineAndLab() {
                   <Heading
                     id="pipeline-title"
                     level={2}
-                    className="!text-[clamp(2rem,4vw,3.1rem)] !leading-[1.08] !tracking-[-0.035em]"
+                    className="turbo-display-gradient !text-[clamp(2.1rem,4.2vw,3.2rem)] !leading-[1.06] !tracking-[-0.04em]"
                   >
                     Trace the forward pass.
                   </Heading>
@@ -72,21 +72,22 @@ export default function PipelineAndLab() {
             </ScrollReveal>
           </VStack>
         </section>
+        <span aria-hidden="true" className="turbo-hairline-divider absolute inset-x-0 bottom-0" />
       </section>
 
       <section
         id="memory-lab"
         aria-labelledby="lab-title"
-        className="border-b border-[color:var(--color-border)] py-20 md:py-28"
+        className="relative py-24 md:py-32"
       >
-        <section className="mx-auto max-w-[1200px] px-6 md:px-8">
-          <VStack gap={8}>
+        <section className="mx-auto max-w-[1160px] px-6 md:px-8">
+          <VStack gap={10}>
             <ScrollReveal>
               <article className="grid grid-cols-1 items-end gap-6 lg:grid-cols-12">
                 <VStack gap={2} className="lg:col-span-7">
                   <Text
                     size="base"
-                    color="accent"
+                    color="secondary"
                     weight="medium"
                     className="font-mono !text-[12px] tracking-wider"
                   >
@@ -95,7 +96,7 @@ export default function PipelineAndLab() {
                   <Heading
                     id="lab-title"
                     level={2}
-                    className="!text-[clamp(2rem,4vw,3.1rem)] !leading-[1.08] !tracking-[-0.035em]"
+                    className="turbo-display-gradient !text-[clamp(2.1rem,4.2vw,3.2rem)] !leading-[1.06] !tracking-[-0.04em]"
                   >
                     Budget the KV cache.
                   </Heading>
@@ -180,14 +181,14 @@ export default function PipelineAndLab() {
                       <VStack gap={5}>
                         <HStack justify="between" vAlign="center">
                           <HStack gap={2} vAlign="center">
-                            <Cpu size={16} className="text-[color:var(--color-icon-accent)]" />
+                            <Cpu size={16} className="text-[color:var(--color-text-secondary)]" />
                             <Text size="base" color="secondary" className="font-mono !text-[12px]">
                               RTX 3050 · 8.0 GiB BUDGET
                             </Text>
                           </HStack>
                           <Badge
                             label={usedPercent > 85 ? "Tight VRAM" : "Healthy headroom"}
-                            variant={usedPercent > 85 ? "warning" : "orange"}
+                            variant={usedPercent > 85 ? "warning" : "neutral"}
                           />
                         </HStack>
 
@@ -216,7 +217,7 @@ export default function PipelineAndLab() {
                             <motion.span
                               animate={{ width: `${Math.min(kvPercent, 87.5)}%` }}
                               transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-                              className="h-full bg-[#F03603] shadow-[0_0_12px_rgba(240,54,3,0.75)]"
+                              className="h-full bg-[color:var(--color-accent)]"
                             />
                           </article>
                           <HStack justify="between" vAlign="center">
@@ -281,7 +282,7 @@ export default function PipelineAndLab() {
                           <Text size="base" color="secondary" className="!text-[13px]">
                             Batch mode
                           </Text>
-                          <Text size="base" weight="semibold" color="accent" className="font-mono">
+                          <Text size="base" weight="semibold" color="primary" className="font-mono">
                             Continuous decode
                           </Text>
                         </VStack>
@@ -330,6 +331,7 @@ export default function PipelineAndLab() {
             </ScrollReveal>
           </VStack>
         </section>
+        <span aria-hidden="true" className="turbo-hairline-divider absolute inset-x-0 bottom-0" />
       </section>
     </>
   );

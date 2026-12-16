@@ -98,6 +98,35 @@ class ServerTests(unittest.TestCase):
 
         asyncio.run(run())
 
+    def test_finish_reason_length_and_scheduled_streaming(self):
+        class FakeScheduler:
+            def __init__(self):
+                self.stream_calls = 0
+
+            async def submit_stream(self, input_ids, **kwargs):
+                self.stream_calls += 1
+                yield 2
+
+        engine = Engine(TinyModel(), TinyTokenizer())
+        with TestClient(create_app(engine)) as client:
+            response = client.post("/v1/chat/completions", json={
+                "messages": [{"role": "user", "content": "hi"}],
+                "max_tokens": 1,
+            })
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(response.json()["choices"][0]["finish_reason"], "length")
+
+            fake_scheduler = FakeScheduler()
+            engine.scheduler = fake_scheduler
+            stream = client.post("/v1/chat/completions", json={
+                "messages": [{"role": "user", "content": "hi"}],
+                "max_tokens": 1,
+                "stream": True,
+            })
+            self.assertEqual(stream.status_code, 200, stream.text)
+            self.assertEqual(fake_scheduler.stream_calls, 1)
+            self.assertIn("data: [DONE]", stream.text)
+
 
 if __name__ == "__main__":
     unittest.main()

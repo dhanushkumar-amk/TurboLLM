@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 from transformers import AutoTokenizer
 
-from turbo_llm.generation import generate, generate_token_stream
+from turbo_llm.generation import DEFAULT_EOS_TOKEN_IDS, generate, generate_token_stream
 from turbo_llm.model import MODEL_ID, MODEL_REVISION, QwenModel
 from turbo_llm.scheduler import ContinuousBatchScheduler
 
@@ -223,7 +223,7 @@ def create_app(engine: Engine | None = None) -> FastAPI:
                 raise HTTPException(status_code=400, detail="prompt plus max_tokens exceeds model context length")
             device = next(current.model.parameters()).device
             encoded = encoded.to(device)
-            scheduled = current.scheduler is not None and not request.stream
+            scheduled = current.scheduler is not None
             if not scheduled:
                 await current.execution.acquire()
                 execution_acquired = True
@@ -232,7 +232,13 @@ def create_app(engine: Engine | None = None) -> FastAPI:
                 current.active[request_id] = "decode"
                 stream_handed_off = True
                 return StreamingResponse(
-                    _stream_response(current, request, encoded, request_id),
+                    _stream_response(
+                        current,
+                        request,
+                        encoded,
+                        request_id,
+                        execution_acquired=execution_acquired,
+                    ),
                     media_type="text/event-stream",
                     headers={"Cache-Control": "no-cache", "Connection": "keep-alive"},
                 )
@@ -269,13 +275,19 @@ def create_app(engine: Engine | None = None) -> FastAPI:
             text = current.tokenizer.decode(
                 sequences[0, prompt_tokens:], skip_special_tokens=True
             )
+            last_token = int(sequences[0, -1]) if generated_tokens > 0 else None
+            finish_reason = (
+                "length"
+                if generated_tokens >= request.max_tokens and last_token not in DEFAULT_EOS_TOKEN_IDS
+                else "stop"
+            )
             return {
                 "id": request_id,
                 "object": "chat.completion",
                 "created": int(time.time()),
                 "model": MODEL_ID,
                 "choices": [{"index": 0, "message": {"role": "assistant", "content": text},
-                             "finish_reason": "stop"}],
+                             "finish_reason": finish_reason}],
                 "usage": {"prompt_tokens": prompt_tokens,
                           "completion_tokens": generated_tokens,
                           "total_tokens": prompt_tokens + generated_tokens},
@@ -309,15 +321,11 @@ async def _admit(engine: Engine) -> bool:
         return False
 
 
-async def _stream_response(engine: Engine, request: ChatCompletionRequest, input_ids: torch.Tensor,
-                           request_id: str):
-    started = time.perf_counter()
-    tokenizer = engine.tokenizer
-    prefix = ""
-    generated_ids = []
-    try:
-        iterator = generate_token_stream(
-            engine.model,
+async def _iter_stream_tokens(
+    engine: Engine, request: ChatCompletionRequest, input_ids: torch.Tensor
+):
+    if engine.scheduler is not None:
+        async for token_id in engine.scheduler.submit_stream(
             input_ids,
             max_new_tokens=request.max_tokens,
             temperature=request.temperature,
@@ -325,12 +333,41 @@ async def _stream_response(engine: Engine, request: ChatCompletionRequest, input
             top_p=request.top_p,
             repetition_penalty=request.repetition_penalty,
             seed=request.seed,
-        )
-        while True:
-            token = await run_in_threadpool(_next_stream_item, iterator)
-            if token is _STREAM_END:
-                break
-            generated_ids.extend(token[0].tolist())
+        ):
+            yield token_id
+        return
+    iterator = generate_token_stream(
+        engine.model,
+        input_ids,
+        max_new_tokens=request.max_tokens,
+        temperature=request.temperature,
+        top_k=request.top_k,
+        top_p=request.top_p,
+        repetition_penalty=request.repetition_penalty,
+        seed=request.seed,
+    )
+    while True:
+        token = await run_in_threadpool(_next_stream_item, iterator)
+        if token is _STREAM_END:
+            break
+        yield int(token[0, 0])
+
+
+async def _stream_response(
+    engine: Engine,
+    request: ChatCompletionRequest,
+    input_ids: torch.Tensor,
+    request_id: str,
+    *,
+    execution_acquired: bool = True,
+):
+    started = time.perf_counter()
+    tokenizer = engine.tokenizer
+    prefix = ""
+    generated_ids: list[int] = []
+    try:
+        async for token_id in _iter_stream_tokens(engine, request, input_ids):
+            generated_ids.append(token_id)
             text = tokenizer.decode(generated_ids, skip_special_tokens=True)
             delta = text[len(prefix):] if text.startswith(prefix) else text
             prefix = text
@@ -347,7 +384,8 @@ async def _stream_response(engine: Engine, request: ChatCompletionRequest, input
         yield "data: [DONE]\n\n"
     finally:
         engine.active.pop(request_id, None)
-        engine.execution.release()
+        if execution_acquired:
+            engine.execution.release()
         engine.admission.release()
 
 
