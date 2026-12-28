@@ -15,7 +15,7 @@ type PromptScenario = {
   id: string;
   label: string;
   prompt: string;
-  tokens: readonly string[][];
+  messages: readonly [string, string, string, string];
 };
 
 const SCENARIOS: readonly PromptScenario[] = [
@@ -23,81 +23,33 @@ const SCENARIOS: readonly PromptScenario[] = [
     id: "kv",
     label: "KV cache",
     prompt: "What does a KV cache do?",
-    tokens: [
-      ["Tokenizing", "prompt", "into", "Qwen", "IDs…"],
-      ["A", "KV", "cache", "stores", "attention"],
-      ["A", "KV", "cache", "stores", "attention", "keys", "and", "values", "across", "24", "layers"],
-      [
-        "A",
-        "KV",
-        "cache",
-        "stores",
-        "attention",
-        "keys",
-        "and",
-        "values",
-        "so",
-        "each",
-        "decode",
-        "step",
-        "runs",
-        "only",
-        "one",
-        "new",
-        "token.",
-      ],
+    messages: [
+      "The tokenizer converts the prompt into token IDs.",
+      "The model computes attention keys and values for the prompt.",
+      "Each layer saves its keys and values for reuse.",
+      "A KV cache lets the model reuse earlier keys and values instead of recomputing them for every new token.",
     ],
   },
   {
     id: "rope",
     label: "RoPE",
     prompt: "How does RoPE encode position?",
-    tokens: [
-      ["Computing", "rotary", "pairs", "for", "64-dim", "heads…"],
-      ["RoPE", "rotates", "query", "and", "key", "pairs"],
-      ["RoPE", "rotates", "query", "and", "key", "pairs", "by", "token", "index"],
-      [
-        "RoPE",
-        "rotates",
-        "query",
-        "and",
-        "key",
-        "pairs",
-        "across",
-        "64-dim",
-        "heads",
-        "so",
-        "distance",
-        "shapes",
-        "attention.",
-      ],
+    messages: [
+      "The model assigns each prompt token a position.",
+      "RoPE rotates query and key pairs according to their positions.",
+      "The cache stores the rotated keys alongside the values.",
+      "RoPE uses rotations so attention scores reflect the relative distance between tokens.",
     ],
   },
   {
     id: "batch",
     label: "Batching",
     prompt: "Why pad active K/V caches?",
-    tokens: [
-      ["Aligning", "active", "sequence", "lengths…"],
-      ["Active", "requests", "keep", "separate", "caches"],
-      ["Active", "requests", "pad", "caches", "at", "decode"],
-      [
-        "Active",
-        "requests",
-        "pad",
-        "uneven",
-        "caches",
-        "into",
-        "one",
-        "batch",
-        "so",
-        "new",
-        "prompts",
-        "join",
-        "at",
-        "token",
-        "ticks.",
-      ],
+    messages: [
+      "The tokenizer prepares prompts of different lengths.",
+      "Each prompt produces its own set of keys and values.",
+      "Padding aligns the caches. A mask hides the padding.",
+      "Padding lets requests with different lengths share a single batched decode step.",
     ],
   },
 ];
@@ -117,7 +69,7 @@ export default function InferenceTrace() {
 
   const scenario = SCENARIOS.find((s) => s.id === scenarioId) ?? SCENARIOS[0];
   const activeStage = STAGES[step];
-  const visibleTokens = scenario.tokens[step];
+  const isDecode = step === STAGES.length - 1;
   const progressPercent = ((step + 1) / STAGES.length) * 100;
 
   useEffect(() => {
@@ -264,39 +216,22 @@ export default function InferenceTrace() {
           <VStack gap={2}>
             <HStack justify="between" vAlign="center">
               <Text size="sm" color="secondary" className="font-mono">
-                Output
+                {isDecode ? "Output" : "Status"}
               </Text>
               <Text size="sm" color="secondary" className="font-mono">
                 {activeStage.name} · {activeStage.metric}
               </Text>
             </HStack>
 
-            <p className="flex min-h-[60px] flex-wrap content-start items-center gap-x-1.5 gap-y-1.5 text-base leading-relaxed">
-              {visibleTokens.map((word, idx) => {
-                const isLast = idx === visibleTokens.length - 1 && step > 0;
-                return (
-                  <motion.span
-                    key={`${scenario.id}-${step}-${idx}`}
-                    initial={prefersReduced ? false : { opacity: 0, y: 4, filter: "blur(3px)" }}
-                    animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                    transition={{ duration: 0.22, delay: idx * 0.02 }}
-                    className={`rounded-[5px] px-1 py-0.5 transition-colors ${
-                      step === 0
-                        ? "text-[color:var(--color-text-disabled)]"
-                        : isLast
-                          ? "bg-[color:var(--color-background-muted)] text-[color:var(--color-text-primary)]"
-                          : "text-[color:var(--color-text-primary)]"
-                    }`}
-                  >
-                    {word}
-                  </motion.span>
-                );
-              })}
-              <span
-                aria-hidden="true"
-                className={`turbo-caret ${playing ? "" : "turbo-caret-paused"}`}
-              />
-            </p>
+            <motion.p
+              key={`${scenario.id}-${step}`}
+              initial={prefersReduced ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.2 }}
+              className="min-h-[60px] text-base leading-relaxed"
+            >
+              {scenario.messages[step]}
+            </motion.p>
           </VStack>
         </article>
       </article>
