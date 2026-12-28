@@ -34,33 +34,6 @@ export default function HeroSection() {
           <ParallaxLayer offsetY={12} className="w-full">
             <VStack gap={5} hAlign="center" className="text-center">
               <motion.article
-                initial={prefersReduced ? false : { opacity: 0, y: 12, filter: "blur(4px)" }}
-                animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                transition={{ duration: 0.5, ease: EASE_OUT_EXPO }}
-              >
-                <HStack
-                  gap={2}
-                  vAlign="center"
-                  justify="center"
-                  className="turbo-pill-glass rounded-full px-3.5 py-1.5"
-                >
-                  <motion.span
-                    aria-hidden="true"
-                    animate={
-                      prefersReduced
-                        ? undefined
-                        : { scale: [1, 1.3, 1], opacity: [0.75, 1, 0.75] }
-                    }
-                    transition={{ duration: 2.6, repeat: Infinity, ease: "easeInOut" }}
-                    className="turbo-dot-glow h-1.5 w-1.5 rounded-full bg-[color:var(--color-accent)]"
-                  />
-                  <Text size="sm" color="secondary" className="font-mono !text-[12px]">
-                    Qwen · Llama · Mistral · Gemma · Phi-3
-                  </Text>
-                </HStack>
-              </motion.article>
-
-              <motion.article
                 initial={prefersReduced ? false : { opacity: 0, y: 20, filter: "blur(6px)" }}
                 animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
                 transition={{ duration: 0.62, delay: 0.07, ease: EASE_OUT_EXPO }}
