@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ArrowUp, ArrowUpRight, CheckCircle2 } from "lucide-react";
 import { Button } from "@astryxdesign/core/Button";
-import { CodeBlock } from "@astryxdesign/core/CodeBlock";
+import { CodeBlock, createCodeLanguage } from "@astryxdesign/core/CodeBlock";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Link } from "@astryxdesign/core/Link";
@@ -41,24 +41,48 @@ const VERIFIERS = [
   },
 ] as const;
 
+// Keep quoted payloads, model IDs and URLs intact in these shell examples.
+const deployShell = createCodeLanguage({
+  name: "bash",
+  identifiers: ["bash"],
+  tokenize(code) {
+    const tokens = [];
+    let expectCommand = true;
+    for (const match of code.matchAll(/"[^"]*"|'[^']*'|\n|\S+/g)) {
+      const [word] = match;
+      if (word === "\n") {
+        expectCommand = code[match.index - 1] !== "\\";
+        continue;
+      }
+
+      let type = "string";
+      if (word === "&&" || word === "\\") type = "operator";
+      else if (expectCommand) type = "function";
+      else if (word.startsWith("-")) type = "keyword";
+      else if (/^\d+(:\d+)?$/.test(word)) type = "number";
+
+      tokens.push({ type, start: match.index, end: match.index + word.length });
+      expectCommand = word === "&&";
+    }
+    return tokens;
+  },
+});
+
 const DEPLOY_SNIPPETS = {
   cli: {
     title: "turbollm serve (CLI)",
-    language: "bash",
     code: `pip install -r requirements-ml.txt && pip install -e .
 turbollm serve Qwen/Qwen2.5-0.5B-Instruct \\
   --quantize int8 --compile --max-concurrent 4`,
   },
   docker: {
     title: "Self-host with Docker",
-    language: "bash",
     code: `docker build -t turbollm .
 docker run --gpus all -p 8000:8000 turbollm \\
   Qwen/Qwen2.5-0.5B-Instruct --port 8000`,
   },
   client: {
     title: "OpenAI-compatible SSE client",
-    language: "bash",
     code: `curl -N http://127.0.0.1:8000/v1/chat/completions \\
   -H "Content-Type: application/json" \\
   -d '{"model":"Qwen/Qwen2.5-0.5B-Instruct","stream":true,"messages":[{"role":"user","content":"Explain KV cache"}]}'`,
@@ -212,7 +236,7 @@ export default function MethodAndClosing() {
                     </SegmentedControl>
                     <CodeBlock
                       title={activeSnippet.title}
-                      language={activeSnippet.language}
+                      language={deployShell}
                       code={activeSnippet.code}
                       hasLineNumbers
                       hasCopyButton
